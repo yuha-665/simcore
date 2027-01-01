@@ -519,7 +519,7 @@ const cloneJ = (o) => JSON.parse(JSON.stringify(o));
   const st = E.outputPhase(VNBOT, E.initState(VNBOT), {}, {}, { rng: () => 0.5 }).state;
   const late = (ch, moveAt) => E.applyChangesToState(VNBOT, st, ch, {}, null, null, null, null, { moveAt }).state.meta.vnMove;
   eq('⑤ 지연 응답: 장소가 바뀌면 인용을 적고, 아니면 그대로', [late({ loc: '부두' }, '부두에 닿았다'), late({ hp: -1 }, '부두에 닿았다')], [{ anchor: '부두에 닿았다' }, null]);
-  ck('⑤ 어댑터 지연 경로가 넘긴다', /dayPassed: parsed\.dayPassed, moveAt: parsed\.moveAt \}/.test(src), '');
+  ck('⑤ 어댑터 지연 경로가 넘긴다', /dayPassed: parsed\.dayPassed, moveAt: parsed\.moveAt, sceneStart: parsed\.sceneStart \}/.test(src), '');
 }
 
 // ── ⑥ 어댑터 — VN 표시 (작업 7) · ⑦ 전체화면 (작업 8) ──
@@ -603,11 +603,12 @@ if (SHOW_SRC && FULL_SRC) {
     w.session.current = after({}, { sceneMoves: moves });
     const q = 'bg.quarters.day.clear', d = 'bg.dock.day.clear', k = 'bg.kitchen.day.clear';
     eq('단추로 출발한 턴도 서사에 남은 출발지부터 표시', bgsOf(await w.draw(text, 5)), [q, k, d]);
-    eq('이전 장소를 대사로만 언급하면 출발지를 되돌리지 않는다', bgsOf(await w.draw(text.replace('숙소 문을 나섰다.', '“숙소는 어때?”'), 5)), [d, k, d]);
+    eq('첫 서술이 새 장소를 가리키면 거기서 시작한다', bgsOf(await w.draw(text.replace('숙소 문을 나섰다.', '부두에 바람이 불었다.'), 5)), [d, k, d]);
+    eq('새 장소로 가는 길은 아직 거기가 아니다', bgsOf(await w.draw(text.replace('숙소 문을 나섰다.', '부두로 갈 채비를 했다.'), 5)), [q, k, d]);
     eq('동선을 changes 안에 넣은 보조도 받는다', after({ scene_moves: moves }).meta.vnMove?.moves, moves);
     const final = { place: '숙소', anchor: '숙소로 돌아가 쉬었다' };
     w.session.current = after({ loc: '숙소' }, { sceneMoves: [moves[0], final], moveAt: final.anchor });
-    eq('편도 다중 이동은 단일 이동을 중복하지 않는다', bgsOf(await w.draw('하역을 마쳤다.\n\n부엌으로 가 아침을 먹었다.\n\n숙소로 돌아가 쉬었다.', 5)), [d, k, q]);
+    eq('편도 다중 이동은 단일 이동을 중복하지 않는다', bgsOf(await w.draw('부두에서 하역을 마쳤다.\n\n부엌으로 가 아침을 먹었다.\n\n숙소로 돌아가 쉬었다.', 5)), [d, k, q]);
     eq('중간 인용이 없으면 단일 이동으로 표시', bgsOf(await w.draw('하역을 마쳤다.\n\n숙소로 돌아가 쉬었다.\n\n잘 시간이다.', 5)), [d, q]);
     eq('역순 인용은 엉뚱한 곳을 열지 않는다', bgsOf(await w.draw('숙소로 돌아가 쉬었다.\n\n부엌으로 가 아침을 먹었다.', 5)), [d, q]);
   });
@@ -628,14 +629,70 @@ if (SHOW_SRC && FULL_SRC) {
     eq('하루 마감 전 언덕의 하늘로 시작해 첫 도착부터 기존 동선', await draw('난간 너머 언덕 아래 마을이 보였다.'), away);
     eq('전망대라는 뒷말만 있어도 직전 장소에서 출발', await draw('“이제 갈까?”\n\n전망대에서 내려왔다.'), away);
     eq('제 이름으로 시작해도 종전과 같다', await draw('언덕 전망대에 바람이 불었다.'), away);
-    eq('멀리 보이는 곳이나 갈 곳은 출발지가 아니다', await draw('언덕이 보였다. 전망대로 가 볼까 생각했다.'), here);
-    eq('대사 속 줄임말만으로 장소를 되돌리지 않는다', await draw('“언덕 아래 마을을 봤어?”'), here);
-    eq('다른 단어에 든 이름은 무시', await draw('모래언덕 아래에 발자국이 남았다.'), here);
+    eq('어느 곳도 가리키지 않으면 직전 장소에서 출발', await draw('두 사람은 황톳길로 천천히 걸음을 옮겼다.'), away);
+    eq('새 장소는 갈 곳으로만 나온다', await draw('숙소로 돌아갈 시간이었다.'), away);
     eq('이미 숙소에 있는 도입은 유지', await draw('숙소에서 언덕 아래 경치를 떠올렸다.'), here);
-    eq('뒤늦은 언급만으로 첫 장면을 되돌리지 않는다', await draw('식탁에 앉았다.\n\n전망대에서 찍은 사진을 봤다.'), here);
-    w.schema.vn.bg.places['언덕 공원'] = 'park';
-    eq('두 곳이 공유하는 이름은 추측하지 않는다', await draw('언덕 아래로 내려갔다.'), here);
     eq('첫 배경을 고를 때 전송과 정산 장소를 바꾸지 않는다', [sent.vars.loc, w.session.current.vars.loc], ['숙소', '숙소']);
+  });
+  later('⑥ 시작 장소와 하루 넘김 (v1.77.1)', async () => {
+    const E = SC.require('engine'), KEY = 'time_epoch', bg = (p, t, w) => `bg.${p}.${t}.${w}`;
+    const make = () => {
+      const w = rig(), s = w.schema;
+      for (const [n, k] of [['부엌', 'kitchen'], ['마을 중심가', 'town']]) { s.vars[0].enum.push(n); s.map.places.push({ name: n, x: 10, y: 50 }); s.vn.bg.places[n] = k; }
+      s.actions = [
+        { id: 'sleep', label: '하루 마감', effects: [{ set: 'loc', expr: '"숙소"' }, { set: 'weather', expr: '"비"' }, { set: 'skip_min', expr: '(24 - hour) * 60 - minute + 420' }] },
+        { id: 'work', label: '같이 일하기', effects: [{ set: 'loc', expr: '"부두"' }, { set: 'skip_min', expr: '60' }] },
+      ];
+      s.vars.push({ id: 'skip_min', label: '분', type: 'int', init: 0, min: 0, max: 9999 });
+      w.names = ['quarters', 'dock', 'kitchen', 'town'].flatMap((p) => ['day', 'night'].flatMap((t) => ['clear', 'rain'].map((x) => bg(p, t, x))));
+      w.press = (act, vars = {}) => { const pre = w.state(vars); if (act) pre.meta.armed = { [act]: true }; w.store['pre:4'] = pre; w.store['send:4'] = E.sendPhase(s, pre, { rng: () => 0.5 }).state; return w.store['send:4']; };
+      w.answer = (o = {}, ch = {}) => (w.session.current = E.outputPhase(s, w.store['send:4'], ch, {}, { rng: () => 0.5, ...o }).state);
+      return w;
+    };
+    const w = make(), s = w.schema, V = { loc: '마을 중심가' };
+    // 엔진 — 단추 누르기 전을 적어 둔다
+    const sent = w.press('sleep', V);
+    eq('단추가 장소와 날을 옮기면 그 앞을 적어 둔다', sent.meta.vnFrom, { place: '마을 중심가', slept: w.store['pre:4'].vars[KEY] });
+    eq('한 시간 일한 것은 하루를 넘긴 것이 아니다', make().press('work', V).meta.vnFrom, { place: '마을 중심가' });
+    eq('아무 단추도 안 누른 턴 · 끈 봇에는 안 생긴다', ['vnFrom' in make().press(null, V).meta, (() => { const q = make(); q.schema.vn.on = false; return 'vnFrom' in q.press('sleep', V).meta; })()], [false, false]);
+    const ask = (st) => E.buildAuxPrompt(s, st, '서사.', '유저 글', null), plain = ask(w.state(V));
+    ck('그 턴에만 시작 장소를 묻는다', ask(sent).includes('"scene_start"') && ask(sent).includes('마을 중심가 → 숙소') && !plain.includes('scene_start'), ask(sent).slice(-900));
+    ck('하루를 넘긴 턴에만 장면의 시각을 묻는다', ask(sent).includes('"time"') && !ask(make().press('work', V)).includes('"time"') && !plain.includes('"time"'), '');
+    const moves = [{ place: '부엌', anchor: '부엌에서 저녁을 먹었다' }, { place: '숙소', anchor: '숙소로 돌아와 불을 껐다' }, { place: '부엌', anchor: '부엌으로 가 물을 끓였다' }, { place: '숙소', anchor: '숙소 문을 다시 열었다' }];
+    const timed = moves.map((m, i) => ({ ...m, time: ['19:10', '23:00', '07:20', '07:40'][i] }));
+    eq('읽기: scene_start', [E.parseAuxResponse(J({ changes: {}, scene_start: ' 부엌 ' })).sceneStart, E.parseAuxResponse(J({ changes: {}, scene_start: { place: '부엌' } })).sceneStart, E.parseAuxResponse(J({ changes: {}, scene_start: 3 })).sceneStart], ['부엌', '부엌', null]);
+    eq('정산: 시작 장소와 시각을 동선에', w.answer({ sceneMoves: timed, sceneStart: '마을 중심가' }).meta.vnMove, { start: '마을 중심가', moves: timed });
+    eq('정산: changes 안에 넣어 와도', w.answer({ sceneMoves: moves }, { scene_start: '부엌' }).meta.vnMove?.start, '부엌');
+    eq('정산: 모르는 장소 · 안 물은 턴의 것은 버린다', [w.answer({ sceneMoves: moves, sceneStart: '달' }).meta.vnMove?.start ?? null, E.outputPhase(s, w.state(V), {}, {}, { rng: () => 0.5, sceneStart: '부엌' }).state.meta.vnMove], [null, null]);
+    eq('정산: 첫 도착이 단추가 옮긴 곳이어도 남는다', w.answer({ sceneMoves: [moves[1]], sceneStart: '마을 중심가' }).meta.vnMove?.moves, [moves[1]]);
+    eq('정산: 이상한 시각은 뺀다', w.answer({ sceneMoves: [{ ...moves[1], time: '밤' }] }).meta.vnMove?.moves, [moves[1]]);
+    { const late = make(); late.press('sleep', V); const a = late.answer(); eq('지연 응답도 시작 장소를 남긴다', E.applyChangesToState(late.schema, a, {}, {}, null, null, null, null, { sceneMoves: moves, sceneStart: '마을 중심가' }).state.meta.vnMove, { start: '마을 중심가', moves }); }
+    { const q = make(); q.schema.updater.allow[0].values = { '마을 중심가': 'false' }; q.press('sleep', V); eq('닫힌 곳이라도 방금 있던 곳이면 시작 장소로 받는다', q.answer({ sceneMoves: moves, sceneStart: '마을 중심가' }).meta.vnMove?.start, '마을 중심가'); }
+    // 화면
+    const day = '두 사람은 황톳길로 걸음을 옮겼다.\n\n부엌에서 저녁을 먹었다.\n\n숙소로 돌아와 불을 껐다.\n\n***\n\n이튿날 아침, 빗소리에 눈을 떴다.\n\n부엌으로 가 물을 끓였다.\n\n숙소 문을 다시 열었다.';
+    const wet = [bg('quarters', 'day', 'rain'), bg('kitchen', 'day', 'rain'), bg('quarters', 'day', 'rain')], show = async (t, n = 5) => bgsOf(await w.draw(t, n));
+    w.answer({ sceneMoves: timed, sceneStart: '마을 중심가' });
+    eq('★ 잠들기 전은 전날의 시간과 날씨, 아침부터 오늘', await show(day), [bg('town', 'day', 'clear'), bg('kitchen', 'night', 'clear'), bg('quarters', 'night', 'clear'), ...wet]);
+    w.answer({ sceneMoves: moves });
+    eq('★ 보조가 시작과 시각을 안 적은 글 — 직전 장소에서 시작하고, 잠든 곳은 밤', await show(day), [bg('town', 'day', 'clear'), bg('kitchen', 'day', 'clear'), bg('quarters', 'night', 'clear'), ...wet]);
+    w.answer({ sceneMoves: timed, sceneStart: '부엌' });
+    eq('직전도 새 장소도 아닌 곳에서 시작', (await show(day.replace('두 사람은 황톳길로 걸음을 옮겼다.\n\n부엌에서 저녁을 먹었다.', '상을 치웠다.\n\n부엌에서 저녁을 먹었다.')))[0], bg('kitchen', 'day', 'clear'));
+    w.answer({ sceneMoves: timed, sceneStart: '마을 중심가' });
+    eq('구분선이 없으면 시각이 아침으로 돌아간 자리부터 오늘', await show(day.replace('***\n\n이튿날 아침, 빗소리에 눈을 떴다.\n\n', '')), [bg('town', 'day', 'clear'), bg('kitchen', 'night', 'clear'), bg('quarters', 'night', 'clear'), ...wet.slice(1)]);
+    eq('구분선 없이 날짜로 시작하는 문단도 아침', await show(day.replace('***\n\n이튿날 아침', '2026년 5월 21일 목요일 아침')), [bg('town', 'day', 'clear'), bg('kitchen', 'night', 'clear'), bg('quarters', 'night', 'clear'), ...wet]);
+    eq('낮의 구분선은 아침이 아니다', (await show(day.replace('부엌에서 저녁을', '***\n\n부엌에서 저녁을'))).length, 6);
+    w.answer();
+    eq('동선이 없어도 아침 구분선에서 오늘로', await show(day), [bg('town', 'day', 'clear'), bg('quarters', 'day', 'rain')]);
+    eq('첫 줄부터 아침인 글은 처음부터 오늘', await show('이튿날 아침, 빗소리에 눈을 떴다.\n\n***\n\n한참 뒤였다.'), [bg('quarters', 'day', 'rain')]);
+    eq('전날의 날짜로 시작하는 글은 이튿날 글이 아니다', await show('2026년 5월 20일 수요일 오전, 황톳길을 걸었다.\n\n***\n\n2026년 5월 21일 목요일 아침, 비가 왔다.'), [bg('town', 'day', 'clear'), bg('quarters', 'day', 'rain')]);
+    eq('아침이 어디인지 모르면 종전대로', await show('황톳길을 걸었다.\n\n불을 껐다.'), [bg('quarters', 'day', 'rain')]);
+    eq('직접 쓴 무대 지시가 있으면 끼어들지 않는다', (await show('⟦무대: 부두⟧\n' + day)).slice(0, 2), [bg('dock', 'day', 'rain')]);
+    w.store['pre:6'] = w.store['pre:4']; w.store['send:6'] = w.store['send:4']; w.session.current = w.store['send:4']; w.turnBusy = true;
+    eq('쓰는 중에도 직전 장소에서 시작하고, 아침이 오면 바뀐다', [await show('황톳길을 걸었다.', 7), await show('황톳길을 걸었다.\n\n***\n\n이튿날 아침, 비가 왔다.', 7)], [[bg('town', 'day', 'clear')], [bg('town', 'day', 'clear'), bg('quarters', 'day', 'rain')]]);
+    w.turnBusy = false;
+    { const q = make(); q.press('sleep', { loc: '숙소' }); q.answer(); eq('장소가 그대로여도 밤과 아침을 가른다', bgsOf(await q.draw('이불을 폈다.\n\n***\n\n이튿날 아침, 비가 왔다.', 5)), [bg('quarters', 'day', 'clear'), bg('quarters', 'day', 'rain')]); }
+    { const q = make(); q.press('sleep', V); q.store['send:4'].meta.ffRan = { days: 2 }; delete q.store['send:4'].meta.vnFrom; q.answer({ sceneMoves: moves.slice(2) }); eq('⏩ 빨리 가기로 건너뛴 글은 도착한 아침부터', (await q.draw('빗소리에 눈을 떴다.\n\n부엌으로 가 물을 끓였다.\n\n숙소 문을 다시 열었다.', 5)) && bgsOf(await q.draw('빗소리에 눈을 떴다.\n\n부엌으로 가 물을 끓였다.\n\n숙소 문을 다시 열었다.', 5)), wet); }
+    eq('화면만 바꾼다 — 상태의 장소와 날씨는 그대로', [w.session.current.vars.loc, w.session.current.vars.weather], ['숙소', '비']);
   });
   later('⑥ 마지막 메시지', async () => {
     const w = rig(); w.store['send:4'] = w.state();

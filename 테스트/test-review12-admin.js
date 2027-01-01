@@ -354,6 +354,132 @@ async function browserPart() {
     ck('★ 요약이 뜨기 전에 누른 것은 넣지 않는다', await now() === v0, await q.see('#sc-bundle-report')); await q.close();
   });
 
+  // 공개 저장소 응답만 흉내 낸다. 패널의 확인·적용·복구는 실제 플러그인, 결과는 리수에 저장한 카드에서 확인한다.
+  part('GitHub 번들', async () => {
+    const url = 'https://raw.githubusercontent.com/creator/repo/main/bot.json', id = 'b_test';
+    const info = (rev) => ({ id, rev, url }), card = (key, rev) => char(key, '봇', { globalLore: [sim(S('봇', [V('hp', 1)], rev ? { meta: { name: '봇', bundleUpdate: info(rev) } } : {})), lore('마을', '옛 판')] });
+    const update = { simcoreBundle: 1, id, rev: 2, name: '봇', note: '장터 추가 <em>새 소식</em>', lorebook: [sim(S('봇', [V('hp', 2)])), lore('장터', '새 판')] };
+    const report = '#sc-gh-report', ready = (p) => p.until(() => { const b = document.getElementById('sc-gh-apply'); return b && b.getClientRects().length && !b.disabled; });
+    const offered = async (p) => await p.isVisible('#sc-gh-apply') && await p.isEnabled('#sc-gh-apply');
+    const setup = async (rev) => {
+      const p = await open([card('A', rev), card('B', rev)], { show: false });
+      await p.route('**/*', (r) => r.abort());
+      await p.evaluate(async (bundle) => {
+        W.gets = [];
+        Risuai.nativeFetch = async (url, init = {}) => {
+          W.gets.push([String(url), init.method || 'GET', !!init.body]);
+          if (W.delay) await new Promise((r) => { W.release = r; });
+          return new Response(JSON.stringify(bundle), { status: 200, headers: { 'Content-Type': 'text/plain' } });
+        };
+        await W.open();
+      }, update);
+      await p.go('save');
+      return p;
+    };
+    const untouched = (p) => p.evaluate(() => W.chars.every((c, i) => W.schema(i).vars[0].init === 1 && W.lore(i).includes('마을')) && !W.keys('sim:bundle-backup:').length);
+    const p = await setup();
+    try {
+      await p.evaluate(async () => { await W.turn('첫날', { hp: 7 }); await W.open(); });
+      await p.go('save');
+      const hp = await p.evaluate(() => W.st().vars.hp);
+      ck('GitHub — 처음엔 주소가 비고 요청하지 않는다', !(await p.inputValue('#sc-gh-url')) && !await p.evaluate(() => W.gets.length) && !await offered(p));
+      await p.fill('#sc-gh-url', url);
+      await p.click('#sc-gh-check'); await ready(p);
+      const calls = await p.evaluate(() => W.gets), t = await p.see(report);
+      ck('GitHub — 확인은 GET 한 번, 변경 내용은 글자로만, 카드·백업은 아직 그대로', calls.length === 1 && calls[0][0].split('?')[0] === url && calls[0][1] === 'GET' && !calls[0][2] && t.includes('장터 추가') && !await p.locator(report + ' em').count() && await untouched(p), J([calls, t]));
+      await p.setViewportSize({ width: 360, height: 800 });
+      const spill = await p.evaluate(() => ['sc-gh-url', 'sc-gh-report', 'sc-gh-check', 'sc-gh-apply'].filter((id) => {
+        const el = document.getElementById(id), r = el.getBoundingClientRect();
+        return !r.width || r.left < -1 || r.right > innerWidth + 1 || (id === 'sc-gh-report' && el.scrollWidth > el.clientWidth + 1);
+      }));
+      ck('GitHub — 360px에서 확인과 적용, 긴 주소와 안내문이 화면 안에 있다', !spill.length, J(spill));
+      await p.setViewportSize({ width: 1280, height: 900 });
+      await p.click('#sc-gh-apply');
+      await p.until(() => W.schema().meta.bundleUpdate?.rev === 2 && /완료|적용했|업데이트했|✓/.test(document.getElementById('sc-gh-report').textContent));
+      const saved = await p.evaluate(() => [W.schema().meta.bundleUpdate, W.lore(), W.keys('sim:bundle-backup:A:').length, W.chat().message.length, W.st().vars.hp, W.gets.length]);
+      ck('GitHub — 확인한 파일을 다시 받지 않고 주소와 판을 기록, 백업·진행 유지', saved[0].id === id && saved[0].url === url && saved[1].includes('장터') && hp > 1 && J(saved.slice(2)) === J([1, 2, hp, 1]), J(saved));
+      await p.click('#sc-gh-check'); await p.until(() => /최신|같은 판|같은 버전/.test(document.getElementById('sc-gh-report').textContent));
+      ck('GitHub — 같은 판은 다시 적용할 수 없다', !await offered(p) && await p.evaluate(() => W.keys('sim:bundle-backup:A:').length === 1), await p.see(report));
+      await p.click('#sc-bundle-revert'); await p.click('#sc-bundle-report [data-brevert]');
+      await p.until(() => W.lore().includes('마을') && !W.schema().meta.bundleUpdate && /복구/.test(document.getElementById('sc-bundle-report').textContent));
+      ck('GitHub — 기존 되돌리기로 옛 로어북과 스키마 복구', await p.evaluate((before) => W.schema().vars[0].init === 1 && !W.lore().includes('장터') && W.st().vars.hp === before, hp));
+    } finally { await p.close(); }
+
+    // 제작자가 만든 것을 새 채팅의 파일 설치와 GitHub 적용 양쪽에서 그대로 읽는다.
+    const producer = await setup();
+    try {
+      await producer.fill('#sc-gh-url', 'https://github.com/creator/repo/blob/main/bot.json');
+      await producer.click('#sc-gh-card summary');
+      await producer.fill('#sc-gh-note', '가게 확장');
+      const take = async () => {
+        const pending = producer.waitForEvent('download');
+        await producer.click('#sc-gh-export');
+        const download = await pending;
+        ck('GitHub — 경로의 파일명으로 내보냄', download.suggestedFilename() === 'bot.json');
+        return JSON.parse(fs.readFileSync(await download.path(), 'utf8'));
+      };
+      const first = await take(), next = await take(), base = b => JSON.parse(b.lorebook.find(l => l.comment === '⚙simcore').content);
+      ck('GitHub — 내보내기는 업로드·카드 수정 없이 ID를 지키고 버전을 올린다', first.id && first.id === next.id && first.rev === 1 && next.rev === 2 &&
+        base(first).meta.bundleUpdate.url === url && base(next).meta.bundleUpdate.rev === 2 && next.note === '가게 확장' &&
+        await producer.evaluate(() => !W.gets.length && !W.schema().meta.bundleUpdate));
+      const reader = await setup();
+      try {
+        await reader.file('#sc-bundle-file', first);
+        await reader.until(() => document.getElementById('sc-bundle-report').textContent.includes('60초'));
+        await reader.click('#sc-bundle-apply');
+        await reader.until(u => document.getElementById('sc-gh-url').value === u, url);
+        await reader.evaluate(b => { Risuai.nativeFetch = async () => new Response(JSON.stringify(b)); }, next);
+        await reader.click('#sc-gh-check'); await ready(reader);
+        ck('GitHub — 파일로 첫 설치하면 다음 배포 주소·버전을 안다', /r1.*r2/.test(await reader.see(report)));
+        await reader.click('#sc-gh-cancel');
+        ck('GitHub — 취소하면 확인한 파일을 버리고 카드가 그대로다', !await offered(reader) && await reader.evaluate(() => W.schema().meta.bundleUpdate.rev === 1));
+        await reader.click('#sc-gh-check'); await ready(reader);
+        await reader.fill('#sc-gh-url', url.replace('bot.json', 'other.json'));
+        ck('GitHub — 주소를 바꾸면 지난 제안을 적용할 수 없다', !await offered(reader));
+        await reader.click('#sc-gh-check');
+        await reader.until(() => !document.getElementById('sc-gh-check').disabled);
+        ck('GitHub — 다른 출처로 바꿀 때는 직접 파일을 확인하게 한다', !await offered(reader) && (await reader.see(report)).includes('번들 넣기'));
+      } finally { await reader.close(); }
+    } finally { await producer.close(); }
+    const locked = await setup(1);
+    try {
+      const attempt = async () => {
+        await locked.click('#sc-gh-check'); await ready(locked); await locked.click('#sc-gh-apply');
+        await locked.until(() => !document.getElementById('sc-gh-check').disabled);
+      };
+      await locked.evaluate(() => { W.failSet = k => k.startsWith('sim:bundle-backup:'); });
+      await attempt();
+      ck('GitHub — 백업이 안 되면 교체하지 않는다', await untouched(locked) && /백업/.test(await locked.see(report)));
+      await locked.evaluate(() => { W.failSet = null; W.dropSet = true; });
+      await attempt();
+      ck('GitHub — 호스트가 쓰기를 무시하면 설치 기록을 올리지 않는다', await locked.evaluate(() => W.schema().meta.bundleUpdate.rev === 1 && !W.keys('sim:bundle-base:').length) && /실패/.test(await locked.see(report)));
+      await locked.evaluate(() => { W.dropSet = false; });
+      await locked.click('#sc-gh-check'); await ready(locked);
+      await locked.evaluate(() => { W.chars[0].globalLore[1].content = '직접 편집'; });
+      await locked.click('#sc-gh-apply');
+      await locked.until(() => !document.getElementById('sc-gh-check').disabled);
+      ck('GitHub — 확인 뒤 바뀐 로어북 보존', await locked.evaluate(() => W.chars[0].globalLore[1].content === '직접 편집' && W.schema().meta.bundleUpdate.rev === 1));
+    } finally { await locked.close(); }
+    for (const timing of ['응답 전', '적용 전']) {
+      const q = await setup(1);
+      try {
+        await q.until((u) => document.getElementById('sc-gh-url').value === u, url);
+        ck('GitHub — 등록한 카드도 열기만 하면 요청하지 않는다', !await q.evaluate(() => W.gets.length));
+        if (timing === '응답 전') await q.evaluate(() => { W.delay = true; });
+        await q.click('#sc-gh-check');
+        if (timing === '응답 전') {
+          await q.until(() => !!W.release);
+          await q.evaluate(() => { W.sel = 1; W.release(); });
+        } else {
+          await ready(q);
+          await q.evaluate(() => { W.sel = 1; document.getElementById('sc-gh-apply').click(); });
+        }
+        await q.nap(450);
+        ck('GitHub — ' + timing + ' 같은 이름의 다른 캐릭터로 바꾸면 두 카드 모두 그대로', await untouched(q) && !await offered(q), await q.see(report));
+      } finally { await q.close(); }
+    }
+  });
+
   // 프로필 되돌리기 — 만들기는 안 적혀서, 방금 만든 것을 물리려다 다른 프로필의 앞 수정이 사라졌다
   part('프로필 되돌리기', async () => {
     const base = S('봇', [V('hp', 1)]), more = (...ids) => S('봇', [V('hp', 1), ...ids.map((x) => V(x, 1))]), body = (p, n) => p.evaluate((x) => W.chars[0].globalLore.find((l) => l.comment === '⚙simcore:' + x)?.content ?? null, n);

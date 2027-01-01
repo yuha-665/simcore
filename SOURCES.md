@@ -41,6 +41,7 @@
 | `patch` | AI가 준 부분 수정 얹기 · 비교 | `docs/design-ai-왕복-패치.md` |
 | `profile` | 🔀 한 봇에 판 여러 벌 | `docs/design-프로필.md` |
 | `bundle` | 🧩 번들 조각 · 업데이트 병합 | `docs/design-번들-조각.md` |
+| `github` | GitHub 봇 업데이트 · 공개 번들 주소와 버전 확인 | `docs/GitHub-봇-업데이트.md` |
 | `templates` | 내장 템플릿 16종 |  |
 | **규칙이 있는 기능** | | |
 | `fight` | 전투 안무 | `docs/design-주사위-선택지.md` |

@@ -35,7 +35,7 @@ function buildPaper({ people, int, Q1, SUN, goods, icons, openAt, plant, more = 
   const wide = (id, label) => ({ id, label, type: 'text', init: '', maxLength: 240, ...Q1 });
   const BIG = [text('paper_rank', '지난주에 오른 등급'), int('rank_seen', '지난 일요일의 등급', -1, -1, 9, Q1), bool('paper_debt', '지난주에 빚을 다 갚음', false), int('debt_seen', '지난 일요일에 빚을 다 갚았나', -1, -1, 1, Q1),
     ...Object.entries(KEPT).flatMap(([k, label]) => [wide(`paper_${k}_wk`, `이번 주에 ${label}`), wide(`paper_${k}`, `지난주에 ${label}`)])];
-  const vars = [...BIG, bool('paper_on', '신문을 받아 봄', true), bool('paper_sub', '신문 구독', false), int('paper_free', '신문을 그냥 받는 주', FREE, 0, 99, Q1), text('paper_fest', '지난 토요일의 축제'), text('paper_new', '지난주에 깨어난 식구')];
+  const vars = [...BIG, bool('paper_on', '신문을 받아 봄', true), bool('paper_sub', '신문 구독', false), bool('paper_intro', '첫 신문 안내', false), int('paper_free', '신문을 그냥 받는 주', FREE, 0, 99, Q1), text('paper_fest', '지난 토요일의 축제'), text('paper_new', '지난주에 깨어난 식구')];
   const derived = [
     { id: 'paper_day', label: '이번 주에 있는 날', expr: `day_id != "" ? "오늘" : (day_next_in <= (dow == 0 ? 7 : 7 - dow) ? (${DAYS.map((d, i) => `((dow + day_next_in) % 7 == ${i} ? ${Q(`${d}요일`)} : "")`).join(' + ')}) : "")` },
   ];
@@ -50,7 +50,7 @@ function buildPaper({ people, int, Q1, SUN, goods, icons, openAt, plant, more = 
     ...Object.keys(KEPT).flatMap((k) => [set(`paper_${k}`, `${SUN} ? paper_${k}_wk : paper_${k}`), set(`paper_${k}_wk`, `${SUN} ? "" : paper_${k}_wk`)]),
   ];
   const PAY = [
-    ...ROLL,
+    ...ROLL, set('paper_intro', 'elapsed == 0'),
     set('paper_on', `${SUN} ? paper_free > 0 or (paper_sub and credits >= ${FEE}) : paper_on`),
     ...['credits', 'wk_etc'].map((id) => set(id, `${id} - (${SUN} and paper_on and paper_free == 0 ? ${FEE} : 0)`)), set('paper_free', `${SUN} ? max(0, paper_free - 1) : paper_free`),
   ];
@@ -67,8 +67,10 @@ function buildPaper({ people, int, Q1, SUN, goods, icons, openAt, plant, more = 
     },
   };
   const notices = [
-    { id: 'paper_hello', room: 'coop', when: 'elapsed > 0 and paper_free > 0', go: 'paper', title: `「${NAME}」을 넣어 드립니다`, text: `월요일 아침마다 나오는 마을 신문입니다. 인수를 축하하는 뜻으로 ${FREE}주 동안 무료로 보내 드립니다. 마을 소식과 시세, 한 주 날씨가 실립니다.` },
-    { id: 'paper_last', room: 'coop', when: 'paper_free == 0 and not paper_sub and elapsed > 0', go: 'paper', title: '무료로 보내 드리는 신문은 이번 주까지입니다', text: `계속 보시려면 신문 앱에서 구독해 주세요. 한 주 ${FEE}cr입니다. 그만 보셔도 됩니다.` },
+    // 첫 호와 무료 마지막 호는 같은 신문 앱으로 간다. 첫날 밤을 직접 지난 판만 첫 인사를 보내고, 예전 마지막 호의 키 1은 남긴다.
+    { id: 'paper_last', room: 'coop', when: 'elapsed > 0 and (paper_intro and paper_free > 0 or paper_free == 0 and not paper_sub)', key: 'paper_free > 0 ? 2 : 1', go: 'paper',
+      title: `{paper_free > 0 ? "「${NAME}」을 넣어 드립니다" : "무료로 보내 드리는 신문은 이번 주까지입니다"}`,
+      text: `{paper_free > 0 ? "월요일 아침마다 나오는 마을 신문입니다. 인수를 축하하는 뜻으로 ${FREE}주 동안 무료로 보내 드립니다. 마을 소식과 시세, 한 주 날씨가 실립니다." : "계속 보시려면 신문 앱에서 구독해 주세요. 한 주 ${FEE}cr입니다. 그만 보셔도 됩니다."}` },
   ];
   const price = (j) => T.goods[j].price[1];
   const gazette = {

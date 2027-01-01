@@ -542,9 +542,10 @@ function makeLookup(schema, vars) {
     if (dayMemo === undefined || dayEpoch !== vars[EPOCH_KEY]) { dayBusy = true; dayEpoch = vars[EPOCH_KEY]; try { dayMemo = calendarMod.dayValues(schema, vars, lookup); } finally { dayBusy = false; } }
     return dayMemo?.[name];
   };
+  const jobsOf = (m) => (schema.vars || []).find((v) => v.id === m.job)?.enum || null;
   const crewToday = (m) => {
     if (m.when && !truthy(evaluate(m.when, lookup, null))) return '';
-    const job = scheduleMod.crewJob(crewCfg(), m, vars, tcfg ? weekdayOf(tcfg, vars[EPOCH_KEY]) : null);
+    const job = scheduleMod.crewJob(crewCfg(), m, vars, tcfg ? weekdayOf(tcfg, vars[EPOCH_KEY]) : null, jobsOf(m));
     return job && crewCfg().off && truthy(evaluate(crewCfg().off, lookup, null)) ? crewCfg().restWord : job;   // 명절 (v1.65.0)
   };
   const lookup = (name) => {
@@ -587,6 +588,11 @@ function makeLookup(schema, vars) {
     if (typeof name === 'string' && name.startsWith('today_') && schema.schedule && !derivedOf(name)) {
       const m = crewCfg()?.crew.find((x) => `today_${x.id}` === name);
       if (m) return crewToday(m);
+    }
+    // 그날 하는 일들 (v1.78.0) — jobs_1 = 정산날 다음 날. 있는 사람의 일을 겹치지 않게, 쉬는 것은 뺀다
+    if (typeof name === 'string' && name.startsWith('jobs_') && tcfg && crewCfg() && !derivedOf(name)) {
+      const day = scheduleMod.workDays(crewCfg(), tcfg.weekdays)[Number(name.slice(5)) - 1];
+      if (day) return memo[name] ??= [...new Set(crewCfg().crew.filter((m) => !m.when || truthy(evaluate(m.when, lookup, null))).map((m) => scheduleMod.crewJob(crewCfg(), m, vars, day, jobsOf(m))))].filter((x) => x && x !== crewCfg().restWord);
     }
     if (schema.calendar && calendarMod.DAY_NAMES.includes(name) && !derivedOf(name)) { const v = dayVal(name); if (v !== undefined) return v; }
     if (schema.bonds && typeof name === 'string' && name.startsWith('bond_') && !derivedOf(name)) { const v = bondMod.lookName(schema, vars, lookup, name); if (v !== undefined) return v; }   // 관계 단계 (v1.67.0)
@@ -1700,6 +1706,10 @@ function sendPhase(schema, prevState, { rng, userText = '', seenSheets = null } 
       ? rt(ps.offstageGuide) : DEFAULT_OFFSTAGE);
   }
 
+  // VN 무대 — 단추가 답보다 먼저 장소나 날을 옮겼으면 그 앞을 적어 둔다 (v1.77.1)
+  delete state.meta.vnFrom;
+  { const left = vnMod.leftBehind(schema, prevState, state, makeLookup); if (left) state.meta.vnFrom = left; }
+
   // 전송 단계에서 일어난 것(무장 액션 효과·시간 소비)도 "이미 반영됨"에 이어 붙인다 —
   // 이번 턴 보조 호출은 이 뒤에 오므로, 보조가 그걸 자기 몫으로 또 세면 안 된다.
   // ⏩ 빨리 가기가 닫은 날은 날마다 한 줄로, 상한 밖에 전부 (정산 사이의 날이 하나라도 빠지면 보조가 그날 몫을 또 센다)
@@ -1895,9 +1905,9 @@ function parseSetupResponse(text) {
 
 /** 보조 모델 델타만 적용 (캡·검증) — outputPhase 내부와 지연 소급 적용에서 공용 */
 /** changes 안에 넣어 온 move_at을 끌어올린다 — VN 봇이고 그 이름의 변수가 없을 때만 (liftClock과 같은 관대함) */
-function liftMove(schema, changes, moveAt, sceneMoves) {
-  const v = changes?.move_at, rows = changes?.scene_moves;
-  if ((v === undefined && rows === undefined) || !vnMod.vnConfig(schema)) return { changes, moveAt, sceneMoves };
+function liftMove(schema, changes, moveAt, sceneMoves, sceneStart) {
+  const v = changes?.move_at, rows = changes?.scene_moves, open = changes?.scene_start;
+  if ((v === undefined && rows === undefined && open === undefined) || !vnMod.vnConfig(schema)) return { changes, moveAt, sceneMoves, sceneStart };
   const rest = { ...changes };
   if (v !== undefined && !(schema.vars || []).some((x) => x.id === 'move_at')) {
     delete rest.move_at;
@@ -1907,41 +1917,54 @@ function liftMove(schema, changes, moveAt, sceneMoves) {
     delete rest.scene_moves;
     if (Array.isArray(rows)) sceneMoves ??= rows;
   }
-  return { changes: rest, moveAt, sceneMoves };
+  if (open !== undefined && !(schema.vars || []).some((x) => x.id === 'scene_start')) {
+    delete rest.scene_start;
+    sceneStart ??= placeText(open);
+  }
+  return { changes: rest, moveAt, sceneMoves, sceneStart };
+}
+/** 보조가 적은 장소 이름 — 글자 그대로거나 {"place": "이름"} (v1.77.1) */
+function placeText(x) {
+  const s = x && typeof x === 'object' ? x.place : x;
+  return typeof s === 'string' && s.trim() ? s.trim().slice(0, 100) : null;
 }
 
 // 동선은 표시용이다. 최종 장소는 기존 changes 검증을 거친 상태만 믿는다.
 // 왕복은 장소 델타가 비어도 된다. 이동 하나가 깨지면 엉뚱한 곳에 멈추지 않도록 종전의 단일 이동으로 돌아간다.
-function vnMoveOf(schema, before, after, moveAt, sceneMoves) {
-  const pv = vnMod.placeVarOf(schema);
-  if (!pv || (!moveAt && !sceneMoves)) return null;
+// 단추가 먼저 옮긴 턴(meta.vnFrom)은 보조가 적은 시작 장소(sceneStart)에서 출발한다 (v1.77.1).
+function vnMoveOf(schema, before, after, moveAt, sceneMoves, sceneStart) {
+  const pv = vnMod.placeVarOf(schema), left = before.meta.vnFrom || null;
+  if (!pv || (!moveAt && !sceneMoves && !(left && sceneStart))) return null;
   const at = (s) => String(makeLookup(schema, s.vars)(pv) ?? '');
-  const from = at(before), to = at(after);
-  const single = from !== to && moveAt ? { anchor: moveAt } : null;
-  if (!Array.isArray(sceneMoves) || !sceneMoves.length || sceneMoves.length > 8 || !after.meta.auxOpen?.includes(pv)) return single;
+  const sent = at(before), to = at(after);
   const allow = schema.updater?.allow?.find((a) => a.id === pv);
   const def = schema.vars.find((v) => v.id === pv);
   const bg = vnMod.vnConfig(schema).bg;
-  if (!allow || !def || !bg.pattern.includes('{place}')) return single;
+  const asked = !!allow && !!def && bg.pattern.includes('{place}') && !!after.meta.auxOpen?.includes(pv);
+  const known = (place) => (def.type === 'enum' ? def.enum.includes(place) : Object.prototype.hasOwnProperty.call(bg.places, place));
+  const open = (place) => place === sent || place === left?.place || valueOpen(schema, before, allow, place);
+  const start = asked && left && sceneStart && known(sceneStart) && open(sceneStart) ? sceneStart : null, from = start ?? left?.place ?? sent;
+  const single = (start ?? sent) !== to && moveAt ? { ...(start ? { start } : {}), anchor: moveAt } : start ? { start } : null;
+  if (!asked || !Array.isArray(sceneMoves) || !sceneMoves.length || sceneMoves.length > vnMod.VN_MAX_MOVES) return single;
   const moves = [];
   for (const row of sceneMoves) {
     const place = typeof row?.place === 'string' ? row.place.trim() : '';
     const anchor = typeof row?.anchor === 'string' ? row.anchor.trim() : '';
     if (!place || place.length > 100 || anchor.length < 4 || anchor.length > 80) return single;
-    const known = def.type === 'enum' ? def.enum.includes(place) : Object.prototype.hasOwnProperty.call(bg.places, place);
-    if (!known || (place !== from && !valueOpen(schema, before, allow, place))) return single;
-    if (place !== (moves[moves.length - 1]?.place ?? from)) moves.push({ place, anchor });
+    if (!known(place) || !open(place)) return single;
+    const clock = left?.slept != null && typeof row.time === 'string' ? /^\s*([01]?\d|2[0-3]):([0-5]\d)\s*$/.exec(row.time) : null;
+    if (place !== (moves[moves.length - 1]?.place ?? from)) moves.push({ place, anchor, ...(clock ? { time: `${clock[1].padStart(2, '0')}:${clock[2]}` } : {}) });
   }
   if (!moves.length || moves[moves.length - 1].place !== to) return single;
   return { ...single, moves };
 }
 
-function applyChangesToState(schema, prevState, changes, reasons, seenText = null, suggest = null, conflicts = null, detected = null, { clock = null, dayPassed = false, moveAt = null, sceneMoves = null } = {}) {
+function applyChangesToState(schema, prevState, changes, reasons, seenText = null, suggest = null, conflicts = null, detected = null, { clock = null, dayPassed = false, moveAt = null, sceneMoves = null, sceneStart = null } = {}) {
   const state = reconcileState(schema, clone(prevState));
   delete state.meta.auxMiss;   // 늦게라도 받았다 (v1.58.0)
   const changeLog = [];
   const openIds = Array.isArray(prevState?.meta?.auxOpen) ? new Set(prevState.meta.auxOpen) : null; // 프롬프트가 연 집합 (v1.14.6)
-  ({ changes, moveAt, sceneMoves } = liftMove(schema, changes, moveAt, sceneMoves));
+  ({ changes, moveAt, sceneMoves, sceneStart } = liftMove(schema, changes, moveAt, sceneMoves, sceneStart));
   ({ changes, clock } = liftClock(schema, changes, clock));
   // 그 턴의 시간 규칙은 이미 돌았다 (v1.59.0): 고정표가 정한 턴이면 보조의 분을 버리고, 사건이 굳혀 둔 몫(쓰러져 여덟 시간)이 있으면 시각 보고가
   // 그것을 덮지 않게 비킨다 — 처음부터 온 답과 같은 결과가 되도록
@@ -1969,7 +1992,7 @@ function applyChangesToState(schema, prevState, changes, reasons, seenText = nul
     const det = sanitizeDetected(schema, detected);
     if (det.length) state.meta.wordUnlock = { ...(state.meta.wordUnlock || {}), ...Object.fromEntries(det.map((id) => [id, true])) };
   }
-  if (vnMod.vnConfig(schema)) state.meta.vnMove = vnMoveOf(schema, prevState, state, moveAt, sceneMoves) ?? state.meta.vnMove ?? null;
+  if (vnMod.vnConfig(schema)) state.meta.vnMove = vnMoveOf(schema, prevState, state, moveAt, sceneMoves, sceneStart) ?? state.meta.vnMove ?? null;
   // 지연·브리지 소급 경로 — outputPhase가 이미 자기 몫을 쓴 뒤라 이어 붙인다
   recordChangeMemo(schema, state, changeLog, true);
   return { state, changeLog, rejected };
@@ -2075,12 +2098,12 @@ function applyLLMChangesInto(schema, state, changes, reasons, changeLog, seenTex
 }
 
 // ── ② 응답 단계 (afterRequest/output) ────────────────────────
-function outputPhase(schema, sendState, changes, reasons, { rng, rngSub = null, seenText = null, pinText = null, suggest = null, conflicts = null, detected = null, board = null, shop = null, msgr = null, stream = null, gazette = null, quests = null, choices = null, dayPassed = false, clock = null, sheetNotes = null, sheetMoment = false, moveAt = null, sceneMoves = null } = {}) {
+function outputPhase(schema, sendState, changes, reasons, { rng, rngSub = null, seenText = null, pinText = null, suggest = null, conflicts = null, detected = null, board = null, shop = null, msgr = null, stream = null, gazette = null, quests = null, choices = null, dayPassed = false, clock = null, sheetNotes = null, sheetMoment = false, moveAt = null, sceneMoves = null, sceneStart = null } = {}) {
   const state = reconcileState(schema, clone(sendState));
   const changeLog = [];
   const firedEvents = [];
   const cast = streamMod.begin(schema, state);   // 라이브 방송 (v1.42.0) — 요청을 보낸 그 상태로 이 응답이 라이브인지 찍는다. 델타보다 먼저
-  ({ changes, moveAt, sceneMoves } = liftMove(schema, changes, moveAt, sceneMoves));
+  ({ changes, moveAt, sceneMoves, sceneStart } = liftMove(schema, changes, moveAt, sceneMoves, sceneStart));
   ({ changes, clock } = liftClock(schema, changes, clock));   // 시각 보고 (v1.19.0) — changes 안에 넣어 온 것도
 
   // 5. 보조 모델 델타 적용 — 지난 턴 신고(wordUnlock)가 있으면 여기서 소비된다
@@ -2492,7 +2515,7 @@ function outputPhase(schema, sendState, changes, reasons, { rng, rngSub = null, 
   sheetMod.resolveDue(schema, state, { moment: sheetMoment === true });
 
   // 8.98 VN 무대 (v1.29.0) — 이번 응답에서 장소가 바뀐 자리. 켠 봇만 자리를 만들고, 매 턴 새로 쓴다(지난 인용이 남지 않게)
-  if (vnMod.vnConfig(schema)) state.meta.vnMove = vnMoveOf(schema, sendState, state, moveAt, sceneMoves);
+  if (vnMod.vnConfig(schema)) state.meta.vnMove = vnMoveOf(schema, sendState, state, moveAt, sceneMoves, sceneStart);
 
   // 8.99 톡방 알림 (v1.41.0) — 이번 턴이 다 끝난 상태로 조건을 본다. 숫자는 이때 값으로 굳는다
   if (msgrMod.msgrConfig(schema)) noteTalk(schema, changeLog, msgrMod.runNotices(schema, state));
@@ -2601,11 +2624,37 @@ function stopWhy(schema, state, ff) {
   return String(renderTemplate(ff.stopLabel, makeLookup(schema, state.vars))).trim() || null;
 }
 
-/** 📅 패널의 사람 줄 (v1.30.0) — 지금 있는 사람만. off = 이번 주 쉬는 요일, info = 제작자 상태 글을 지금 값으로 */
+/** 막힌 까닭 (v1.78.0) — 조건이 `까닭변수 == ""` 하나뿐이면 그 변수가 곧 사람이 읽을 까닭이다. 아니면 null (부르는 쪽이 조건을 풀어 쓴다) */
+function lockReason(schema, state, when) {
+  const id = /^\s*([A-Za-z_]\w*)\s*==\s*(?:""|'')\s*$/.exec(String(when ?? ''))?.[1];
+  if (!id) return null;
+  try { const v = makeLookup(schema, state.vars)(id); return typeof v === 'string' && v.trim() ? v.trim() : null; } catch { return null; }
+}
+
+/** 일하는 요일마다 { day, past, today } — 배정 화면의 차례 */
+function weekRows(schema, state, cfg) {
+  const days = timeConfig(schema)?.weekdays || [], now = weekdayNow(schema, state.vars);
+  return scheduleMod.workDays(cfg, days).map((day) => ({ day, past: scheduleMod.isPastDay(days, cfg.settleDay, day, now), today: day === now }));
+}
+
+/** 📅 배정 화면 맨 위의 요일 글 (schedule.dayInfo v1.78.0) — 안 적은 봇은 빈 배열 */
+function weekPanel(schema, state) {
+  const cfg = scheduleMod.scheduleConfig(schema);
+  if (!cfg?.crew?.length || !Object.keys(cfg.dayInfo).length) return [];
+  const lk = makeLookup(schema, state.vars);
+  return weekRows(schema, state, cfg).map(({ day, ...x }) => ({ day, text: cfg.dayInfo[day] ? String(renderTemplate(cfg.dayInfo[day], lk)).trim() : '', ...x }));
+}
+
+/** 📅 패널의 사람 줄 (v1.30.0) — 지금 있는 사람만. off = 이번 주 쉬는 요일, info = 제작자 상태 글을 지금 값으로, week = 요일마다 하는 일(set = 그날만 바꿨다, v1.78.0) */
 function crewPanel(schema, state) {
   const cfg = scheduleMod.scheduleConfig(schema);
   if (!cfg?.crew?.length) return [];
-  const lk = makeLookup(schema, state.vars);
+  const lk = makeLookup(schema, state.vars), rows = weekRows(schema, state, cfg);
+  const weekOf = (m) => {
+    if (!m.week) return null;
+    const jobs = schema.vars.find((x) => x.id === m.job)?.enum || [], plan = scheduleMod.weekPlan(m, state.vars);
+    return rows.map(({ day, ...x }) => { const job = scheduleMod.crewJob(cfg, m, state.vars, day, jobs); return { day, job, set: plan[day] === job, ...x }; });
+  };
   const cell = (vid) => {
     const v = schema.vars.find((x) => x.id === vid);
     return v ? { value: String(state.vars[vid] ?? v.init ?? ''), options: [...(v.enum || [])] } : null;
@@ -2613,7 +2662,7 @@ function crewPanel(schema, state) {
   return cfg.crew.filter((m) => { if (!m.when) return true; try { return truthy(evaluate(m.when, lk, null)); } catch { return false; } })
     .map((m) => ({
       id: m.id, label: m.label, job: cell(m.job), rest: cell(m.rest), today: lk(`today_${m.id}`),
-      off: cfg.restDays[String(state.vars[m.rest])] || [], info: m.info ? String(renderTemplate(m.info, lk)).trim() : '',
+      off: cfg.restDays[String(state.vars[m.rest])] || [], info: m.info ? String(renderTemplate(m.info, lk)).trim() : '', week: weekOf(m), restWord: cfg.restWord,
     }));
 }
 
@@ -3184,7 +3233,8 @@ function buildAuxPrompt(schema, state, narrative, userText, historyText, opts = 
   // 시킨 일이 없는 지시서가 된다 — 모델이 image·suggest까지 같이 흘려버린다.
   // JSON 겉껍데기(changes/reasons)는 그대로 둔다: 파서·적용 경로가 한 갈래로 유지된다.
   if (faceAsk) opts.addBudget?.(600);
-  if (movePlace) opts.addBudget?.(400);
+  const moved = movePlace ? state.meta?.vnFrom ?? null : null;   // 단추가 답보다 먼저 옮긴 턴 (v1.77.1)
+  if (movePlace) opts.addBudget?.(moved ? 800 : 400);
   const noVars = !specs;
   const sheetAsk = (!opts.allowAll && state) ? sheetMod.auxAsk(schema, state) : null; // 동적 시트 (v1.27.0) — 이번 턴에 실린 시트만
 
@@ -3328,7 +3378,20 @@ function buildAuxPrompt(schema, state, narrative, userText, historyText, opts = 
     movePlace ? '' : null,
     movePlace ? `If the scene moves to another place in this reply (you change "${movePlace}"), also include "move_at": a short quote (10-25 chars) copied EXACTLY from the paragraph where the new place begins.` : null,
     movePlace ? `- 이번 서사에서 실제로 여러 번 이동하면 출발지로 돌아온 경우에도 최상위 "scene_moves"에 도착 순서대로 모두 적어라(복귀 포함, 최대 8개). 예: [{"place":"도착지 이름","anchor":"도착 문단에서 그대로 딴 10~25자"},{"place":"돌아온 장소 이름","anchor":"복귀 문단의 고유한 인용"}]. place는 위 ${movePlace}의 허용 장소만. 언급·계획·회상은 제외한다. changes.${movePlace}에는 최종 장소가 달라질 때만 그 장소 하나를 적어라.` : null,
+    moved ? movedAsk(schema, state, movePlace, moved) : null,
   ].filter((x) => x !== null).join('\n');
+}
+
+/** 단추가 답보다 먼저 장소나 날을 옮긴 턴 — 보조는 옮긴 뒤의 상태만 보니, 글이 어디서 시작하는지 따로 묻는다 (v1.77.1) */
+function movedAsk(schema, state, movePlace, left) {
+  const now = String(makeLookup(schema, state.vars)(movePlace) ?? ''), slept = left.slept != null, hm = (e) => `${String(Math.floor((e % MIN_PER_DAY) / 60)).padStart(2, '0')}:${String(e % 60).padStart(2, '0')}`;
+  const what = [left.place !== now ? `장소 ${left.place} → ${now}` : '', slept ? `시각 전날 ${hm(left.slept)} → 이튿날 ${hm(state.vars[EPOCH_KEY])}` : ''].filter(Boolean).join(' · ');
+  return [
+    `- [먼저 옮긴 턴] 서사를 쓰기 전에 시스템이 상태를 옮겨 놓았다(${what}). 서사는 대개 옮기기 전 장면에서 시작하므로 위에 적힌 현재 장소를 시작 장소로 여기지 마라.`,
+    `  · 최상위 "scene_start"에 서사의 첫 문단이 실제로 벌어지는 장소 이름 하나를 적어라(${left.place} 또는 위 허용 장소).`,
+    `  · "scene_moves"에는 그 뒤에 도착한 곳을 빠짐없이 적어라. 현재 장소인 ${now}에 도착한 것도 적는다.${slept ? ` 이번 턴은 최대 ${vnMod.VN_MAX_MOVES}개까지.` : ''}`,
+    slept ? '  · scene_moves의 각 줄에 그 장면의 시각을 24시간 "time"으로 더하라. 글에 없으면 장면에 맞게 어림한다. 예: {"place":"장소 이름","anchor":"그대로 딴 인용","time":"22:30"}' : null,
+  ].filter(Boolean).join('\n');
 }
 
 /**
@@ -3735,7 +3798,7 @@ function parseAuxResponse(text) {
   const obj = extractJsonObject(text, 'changes');
   if (!obj) return null;
   // (함수 안에 두는 이유: test-parse가 이 함수를 단독 추출해 평가한다)
-  const KNOWN_AUX_KEYS = ['changes', 'reasons', 'suggest', 'conflicts', 'detected', 'image', 'images', 'board', 'hot', 'shop', 'quests', 'choices', 'msgr', 'stream', 'gazette', 'day_passed', 'clock', 'sheet_notes', 'sheet_moment', 'move_at', 'scene_moves', 'faces'];
+  const KNOWN_AUX_KEYS = ['changes', 'reasons', 'suggest', 'conflicts', 'detected', 'image', 'images', 'board', 'hot', 'shop', 'quests', 'choices', 'msgr', 'stream', 'gazette', 'day_passed', 'clock', 'sheet_notes', 'sheet_moment', 'move_at', 'scene_moves', 'scene_start', 'faces'];
   // (v1.14.5) 아는 최상위 키가 하나도 없는 객체({"delta":…})는 형식 위반 — "변화 없음"으로 삼키면 어댑터의 재시도 기회를 잃는다
   if (!KNOWN_AUX_KEYS.some((k) => k in obj)) return null;
   const changes = (obj.changes && typeof obj.changes === 'object' && !Array.isArray(obj.changes)) ? { ...obj.changes } : {};
@@ -3775,6 +3838,7 @@ function parseAuxResponse(text) {
     sheetMoment: sheetMomentRaw === true || sheetMomentRaw === 'true' || sheetMomentRaw === 1,
     // VN 무대 (v1.29.0) — 새 장소가 시작되는 문단의 인용. 장소가 정말 바뀌었는지는 엔진 outputPhase가 본다
     sceneMoves: Array.isArray(obj.scene_moves) ? obj.scene_moves : null,
+    sceneStart: ((s) => (typeof s === 'string' && s.trim() ? s.trim().slice(0, 100) : null))(obj.scene_start?.place ?? obj.scene_start),   // 단추가 먼저 옮긴 턴의 시작 장소 (v1.77.1)
     moveAt: (typeof obj.move_at === 'string' && obj.move_at.trim()) ? obj.move_at.trim().slice(0, 80) : null,
     truncated: obj.__truncated === true };  // 잘린 응답을 구제한 것 (v1.9.8) — 어댑터가 상태줄·콘솔에 알린다
 }
@@ -3786,7 +3850,7 @@ module.exports = {
   frontIdleSchedule: (f) => frontMod.idleSchedule(frontMod.frontsConfig({ fronts: [f] })?.[0] || { stages: [] }), // 무대 뒤 (v1.12.0) — 편집기 "방치하면"
   sendPhase, outputPhase, earn, failLine, toggleAction, runInstant, castSend, noteDeed, noteHands, autoArmActions, actionAvailability, rollCheck, checkOdds, rollFightRound, findChoiceEvent, pendingChoiceEvent, pickChoice, offstageFired, dayCloseAction,
   dropThoughts, auxFailure, auxMissText,   // 보조가 답하지 못한 응답 (v1.58.0)
-  auxRequest, renderTemplate, crewPanel, quietIds, quoteSafe, listClockNow, dueClock, dueText, buildAuxPrompt, auxAllowList, auxOutputBudget, auxHasWork, actionGateOpen, parseAuxResponse, extractJsonObject, salvageTruncatedJson, formatHistory, applyChatCommands, commandSpecs,
+  auxRequest, renderTemplate, crewPanel, weekPanel, lockReason, quietIds, quoteSafe, listClockNow, dueClock, dueText, buildAuxPrompt, auxAllowList, auxOutputBudget, auxHasWork, actionGateOpen, parseAuxResponse, extractJsonObject, salvageTruncatedJson, formatHistory, applyChatCommands, commandSpecs,
   isSetupPending, applyPreset, setupPhase, buildSetupPrompt, parseSetupResponse,
   weekdayNow, armFastForward, closeDayAtSend, runFastForward, // 주간 일정 ⏩ 빨리 가기 (v1.28.0)
   DEFAULT_TEXT_MAXLEN, DEFAULT_LIST_MAX_ITEMS, DEFAULT_LIST_ITEM_MAXLEN,

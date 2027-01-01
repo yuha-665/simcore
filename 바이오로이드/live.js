@@ -53,8 +53,8 @@ function buildLive(people, { int, Q1, ready = 'true' }) {
   const n = (id, label, max) => ({ id, label, type: 'int', init: 0, min: 0, max, quiet: true }), text = (id, label, maxLength = 40) => ({ id, label, type: 'text', init: '', maxLength, quiet: true });
   const airOf = (p) => ({ ...AIR_PLAIN, ...(p.air || {}) }), who = (x, f, other = '""') => people.reduceRight((rest, p) => `(${x} == ${Q(p.name)} ? ${f(p)} : ${rest})`, other), listed = (f) => people.map((p, i) => `(${f(p)} ? ${i ? `(${people.slice(0, i).map(f).join(' or ')} ? " · " : "") + ` : ''}${Q(p.name)} : "")`).join(' + ');
   // ready = 방송 장비가 있다(unlock.js의 방송 세트 — 하던 판은 늘 참). 없으면 홍보를 맡겨도 방송을 못 하고, 아무도 스스로 켜지 않는다
-  const onDuty = (p) => `(${ready} and ${p.id}_did == ${Q(PROMO)})`, aired = (p) => `(${onDuty(p)} or has(cast_in, ${Q(p.name)}) or free_who == ${Q(p.name)})`, duty = (p) => `(${ready} and ${p.id}_in and ${p.id}_job == ${Q(PROMO)})`;
-  const willing = (p) => `(${ready} and ${free(p)} and ${p.id}_mood >= ${C.free.from} and ${p.id}_job != ${Q(PROMO)})`;   // 스스로 켤 만한 사람 — 홍보 담당은 어차피 날마다 한다
+  const onDuty = (p) => `(${ready} and ${p.id}_did == ${Q(PROMO)})`, aired = (p) => `(${onDuty(p)} or has(cast_in, ${Q(p.name)}) or free_who == ${Q(p.name)})`, duty = (p) => `(${ready} and ${p.id}_in and ${p.id}_work == ${Q(PROMO)})`;
+  const willing = (p) => `(${ready} and ${free(p)} and ${p.id}_mood >= ${C.free.from} and ${p.id}_work != ${Q(PROMO)})`;   // 스스로 켤 만한 사람 — 홍보 담당은 어차피 날마다 한다
   // 켜는 일 — 두 단추가 같이 쓴다. 나온 사람은 켤 때 적어 둔다(밤에는 고르는 칸이 바뀌어 있을 수 있다)
   const START = [{ set: 'cast_on', expr: 'true' }, { set: 'location', expr: byShow((s) => s.place, '휴게실') }, { set: 'cast_mem', expr: `cast_who + "의 " + (cast_show == ${Q(NIGHT_SHOW)} ? "심야" : cast_show) + " 방송"` },
     { set: 'cast_in', expr: people.map((p) => `(has(cast_in, ${Q(p.name)}) or (cast_who == ${Q(p.name)} and ${free(p)}) or ${joins(p)} ? ${Q(`${p.name} `)} : "")`).join(' + ') },

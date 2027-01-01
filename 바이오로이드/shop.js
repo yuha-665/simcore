@@ -78,8 +78,8 @@ function buildShop({ cake, more = [], gear = [], people, lead, int, enm, Q1, SUN
   const GROUP = { 간식: '🍰 간식 — 한 사람이 하루에 하나', 용품: '🔞 성인용품 — 한 사람이 한 주에 하나' };
   const tab = {
     // 이름은 '상점' — 도트 글꼴이 ㅌ을 ㄷ처럼 그려 '통신판매'가 '동신판매'로 읽힌다(톡방 → 메신저와 같은 까닭)
-    id: 'mail', label: '상점', icon: '🛒', view: 'board', actFirst: true, sub: `{sale_left > 0 ? "🛍️ ${Math.round(T.events.sale.off * 10)}할 세일 — " + (sale_left == 1 ? "오늘까지" : sale_left + "일 남음") + (way_say != "" ? " · " : "") : ""}{way_say != "" ? way_when + " 도착: " + way_say : (sale_left > 0 ? "" : "통신판매 — 간식 · 용품 · 사료")}`,
-    note: '통신판매. 아무 날이나 주문하면 다음 날 아침에 온다. 간식은 기분, 용품은 컨디션을 올린다. 좋아하는 것을 주면 더 오른다.',
+    id: 'mail', label: '상점', icon: '🛒', view: 'board', actFirst: true, sub: `{sale_left > 0 ? "🛍️ ${Math.round(T.events.sale.off * 10)}할 세일 — " + (sale_left == 1 ? "오늘까지" : sale_left + "일 남음") + (way_say != "" ? " · " : "") : ""}{way_say != "" ? way_when + " 도착: " + way_say : (sale_left > 0 ? "" : "통신판매 — 간식 · 용품 · 사료 · 오락")}`,
+    note: '통신판매. 아무 날이나 주문하면 다음 날 아침에 온다. 간식은 기분, 용품은 컨디션을 올린다. 좋아하는 것을 주면 더 오른다. 오락용품은 휴게실에 둔다. 한 판에 참여자만 회복한다.',
     slots: [{ var: 'gift_who', label: '건넬 사람', say: '{gift_here ? "" : "아직 없는 식구"}', keep: true }, { var: 'gift_what', label: '건넬 물건', say: '가진 것 {gift_have}개', keep: true, bad: 'gift_have <= 0' }],
     choices: {
       ...Object.fromEntries(people.map((p) => [p.name, { note: `기분 {${p.id}_mood} · 컨디션 {${p.id}_cond} · 좋아하는 것 ${p.snack}, ${p.goods}{${p.id}_treat > 0 ? " · 오늘 간식 먹음" : ""}{${p.id}_play > 0 ? " · 이번 주 용품 씀" : ""}`, ...(p.start ? {} : { when: `${p.id}_in`, lock: '아직 없는 식구' }) }])),

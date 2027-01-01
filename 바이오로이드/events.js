@@ -19,7 +19,7 @@ function buildEvents({ people, iga, openAt, goods, town }) {
   /** 돈이 오가면 정산서에도 — 줄 이름은 schema.js의 BOOK */
   const cash = (n, line = 'etc') => [{ set: 'credits', expr: `credits ${n < 0 ? '-' : '+'} ${Math.abs(n)}` }, { set: `wk_${line}`, expr: `wk_${line} + ${line === 'etc' ? `(${n})` : Math.abs(n)}` }];
   const TODAY = { set: 'ev_dow', expr: 'dow' }, sameDay = 'dow == ev_dow', TIMEOUT = 3;
-  const idle = (j) => `not (order_good == "${j}" and order_left > 0)`;   // 주문 몫을 털어 가지 않게
+  const idle = (j) => `not (order_good == "${j}" and order_left > 0) and not (side_live and side_good == "${j}")${j === '술' ? ' and side_plan_qty == 0' : ''}`;   // 정기·개인 주문 몫을 털어 가지 않게
   const ev = (id, body) => ({ id, weight: X[id].weight, ...(X[id].rest ? { cooldown: X[id].rest } : {}), ...body });
 
   const table = [

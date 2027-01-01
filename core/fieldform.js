@@ -65,7 +65,7 @@ function makeForms({ h, bindInput, bindArea, bindLines, bindSelect, bindCheck, s
     if (at === 'party.slot.choices') return E(o?.var);
     if (at === 'party.tab.actionInfo') return o?.actions || [];
     if (at === 'messenger.people') return [...new Set((S().messenger?.rooms || []).flatMap((r) => (r?.members || []).map((m) => m?.name ?? m)).filter((x) => typeof x === 'string'))];
-    if (at === 'schedule.days') return weekdays().filter((d) => d !== S().schedule?.settleDay);
+    if (at === 'schedule.days' || at === 'schedule.dayInfo') return weekdays().filter((d) => d !== S().schedule?.settleDay);
     if (at === 'schedule.restDays') return [...new Set((S().schedule?.crew || []).flatMap((m) => byId(m?.rest)?.enum || []))];
     if (at === 'vn.names') return [...new Set((S().assets?.packs || []).flatMap((p) => p?.slots?.[0]?.values || []))];
     if (at === 'vn.bg.weather') return E(o?.weatherVar);

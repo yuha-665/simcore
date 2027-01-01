@@ -255,6 +255,7 @@ function validateSchema(schema) {
   if (schema.schedule != null && typeof schema.schedule === 'object' && !Array.isArray(schema.schedule)) {
     allIds.add('today_job');
     if (Array.isArray(schema.schedule.crew)) for (const m of schema.schedule.crew) if (m && typeof m.id === 'string') allIds.add(`today_${m.id}`);   // 사람별 배정 (v1.30.0)
+    if (Array.isArray(schema.schedule.crew)) scheduleMod.workDays(schema.schedule, timeConfig(schema)?.weekdays).forEach((_, i) => allIds.add(`jobs_${i + 1}`));   // 그날 하는 일들 (v1.78.0)
   }
   if (tcfg && calMod.namesDays(schema)) for (const n of calMod.DAY_NAMES) allIds.add(n);   // 한 해의 날 (v1.65.0) — id가 있는 날이 하나라도 있으면
   for (const n of bondMod.exposedNames(schema)) allIds.add(n);   // 관계 단계 (v1.67.0) — bond_<id> · bond_ready · bond_ask

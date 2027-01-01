@@ -24,11 +24,11 @@ function buildFolk({ people, iga, int, Q1, larder }) {
   const line = (x, k) => `{${who(x, (p) => Q(plain(p)[k]))}}`, pick = (list, x) => list.slice(0, -1).reduceRight((rest, v, i) => `(${x} == ${i + 1} ? ${Q(v)} : ${rest})`, Q(list.at(-1)));
   const text = (id, label) => ({ id, label, type: 'text', init: '', ...Q1 }), bool = (id, label) => ({ id, label, type: 'bool', init: false, ...Q1 });
 
-  const well = (p) => `${p.id}_in and ${p.id}_down == 0 and not ${p.id}_tank`, close = (p) => `(${p.id}_bond > 0 or ${p.id}_int >= ${F.from})`, count = (can) => people.map((p) => `(${can(p)} ? 1 : 0)`).join(' + ');
-  /** 그럴 수 있는 사람 가운데 하나를 뽑아 into에 — 아무도 없으면 빈 글 */
-  const draw = (into, can) => [
-    { set: 'kin_roll', expr: `rand(1, max(1, ${count(can)}))` }, { set: into, expr: '""' },
-    ...people.flatMap((p) => [{ set: 'kin_roll', expr: `kin_roll - (${can(p)} ? 1 : 0)` }, { set: into, expr: `${into} == "" and kin_roll == 0 and ${can(p)} ? ${Q(p.name)} : ${into}` }]),
+  const well = (p) => `${p.id}_in and ${p.id}_down == 0 and not ${p.id}_tank`, close = (p) => `(${p.id}_bond > 0 or ${p.id}_int >= ${F.from})`, count = (can, pool = people) => pool.map((p) => `(${can(p)} ? 1 : 0)`).join(' + ');
+  /** 조건에 맞는 사람이나 물건 가운데 하나를 뽑아 into에 — 아무도 없으면 빈 글 */
+  const draw = (into, can, pool = people) => [
+    { set: 'kin_roll', expr: `rand(1, max(1, ${count(can, pool)}))` }, { set: into, expr: '""' },
+    ...pool.flatMap((p) => [{ set: 'kin_roll', expr: `kin_roll - (${can(p)} ? 1 : 0)` }, { set: into, expr: `${into} == "" and kin_roll == 0 and ${can(p)} ? ${Q(p.name)} : ${into}` }]),
   ];
   const two = (can) => [...draw('ev_a', can), ...draw('ev_b', (p) => `(${can(p)} and ev_a != ${Q(p.name)})`)];
   const is = (p, xs) => [].concat(xs).map((x) => `${x} == ${Q(p.name)}`).join(' or ');
@@ -48,7 +48,7 @@ function buildFolk({ people, iga, int, Q1, larder }) {
   ];
   const personVars = (p) => [int(`${p.id}_lone`, `${p.name} 이야기 못 한 날`, 0, 0, 99, Q1)];
 
-  const works = (p) => `(${well(p)} and ${p.id}_job != "농장" and ${p.id}_job != "홍보")`, J = F.jealous, L = F.duel, U = F.feud, C = F.cookoff, N = F.lonely;
+  const works = (p) => `(${well(p)} and ${p.id}_work != "농장" and ${p.id}_work != "홍보")`, J = F.jealous, L = F.duel, U = F.feud, C = F.cookoff, N = F.lonely;
   const envious = (p) => `(${well(p)} and ${p.id}_bond >= ${J.from} and fav_who != ${Q(p.name)})`, pantry = (p) => larder[p.likes], cooks = (p) => `(${well(p)} and ${pantry(p)} >= ${2 * C.food})`, missing = (p) => `(${well(p)} and ${close(p)} and ${p.id}_lone >= ${N.days})`, blue = (p) => `(${p.id}_in and ${p.id}_mood < ${F.nightmare.under})`, wants = (p) => `(${p.id}_in and ${close(p)})`, fond = (p) => `(${well(p)} and ${close(p)})`;
   const table = [
     ev('jealous', { ...ASK, when: `fav_who != "" and elapsed - fav_day <= ${J.within} and pledge == "" and ${count(envious)} >= 1`,
@@ -160,7 +160,7 @@ function buildFolk({ people, iga, int, Q1, larder }) {
     id: 'duel', look: 'receipt', after: ['sleep'], when: 'was_duel_on and not duel_on', title: '등급 내기', sub: '{was_month}월 {was_dom}일 마감', bars: [['a', 'b', 'duel_an <= duel_bn'], ['b', 'a', 'duel_an > duel_bn']].flatMap(([x, y, when]) => [x, y].map((k) => ({ label: `{duel_${k}}`, have: `duel_${k}n`, show: `{duel_${k}n}점`, when }))),   // 아래 막대가 붉다 — 이긴 사람을 아래에
     total: { label: `{${tie[0]} ? "결과" : "이긴 사람"}`, value: '{duel_won}' }, stamp: [{ when: tie[0], text: '무승부', tone: 'blue' }, { text: '결판' }], note: '심판 — 매니저',
   };
-  return { stream: { id: KIND, label: '식구 사이의 일', ...F.stream, jitter: 0.5, ff: false }, gap: F.gap, vars, personVars, derived, table, events, out, onNight, DUSK, NIGHT, onTurn: [set('kin_news', '""'), set('kin_tone', '""')], directives, todo, notices, paper, plain };
+  return { draw, give, well, stream: { id: KIND, label: '식구 사이의 일', ...F.stream, jitter: 0.5, ff: false }, gap: F.gap, vars, personVars, derived, table, events, out, onNight, DUSK, NIGHT, onTurn: [set('kin_news', '""'), set('kin_tone', '""')], directives, todo, notices, paper, plain };
 }
 
 module.exports = { buildFolk, CAUSES, WISH, EVEN, KIND };

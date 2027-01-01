@@ -242,6 +242,27 @@ module.exports = {
   cast: { gain: [[80, 30], [60, 24], [40, 16], [0, 8]], tired: 6, food: 15, up: [[1600, 18], [800, 14], [400, 10], [200, 6], [80, 3], [0, 0]], fade: 0.05, fun: 3, fine: 80, view: 0.1, fans: [[60, 6], [30, 4], [10, 2], [0, 0]], free: { from: 60, subs: 2, mood: 2 } },
   // 통신판매 — 아무 날이나 주문하면 다음 날 아침에 온다. cost 값, mood 기분, cond 컨디션, fill 포만도, all 식구 모두, cool 더운 날 · warm 추운 날 기분 더
   paper: { fee: 5, free: 4 },   // 주간 신문(paper.js) — 한 주 구독료(커피 한 잔 값) · 처음에 그냥 오는 주
+  // 개인 의뢰 — 정기 주문과 별개로 한 번에 한 건. 수량 상한은 품목별 정기 주문 한 회분.
+  side: { start: 7, gap: 7, days: 3, jobs: {
+    술: { buyer: '브램 머서', title: '마을 술집에 보낼 술', qty: 8 },
+    우유: { buyer: '밀브룩 제과점', title: '주말에 구울 크림빵', qty: 12 },
+    꿀: { buyer: '외지 수집가', title: '밀브룩의 햇꿀', qty: 6 },
+    식수: { buyer: '밀브룩 진료소', title: '진료소 식수 비축', qty: 30 },
+    연료: { buyer: '마을 정비소', title: '작업장 난로에 쓸 연료', qty: 20 },
+  } },
+  games: {
+    chance: 60, cond: [2, 2, 3, 3], mood: [4, 5, 5, 6],   // 휴게실 기본 → 3단계, 한 판에 참여한 사람마다
+    items: [
+      { v: 'cards', name: '트럼프', icon: '🃏', level: 0, cost: 30 },
+      { v: 'chess', name: '체스·오목 세트', icon: '♟️', level: 0, cost: 50 },
+      { v: 'board', name: '보드게임', icon: '🎲', level: 1, cost: 120 },
+      { v: 'darts', name: '다트판', icon: '🎯', level: 1, cost: 150 },
+      { v: 'console', name: '2인용 게임기', icon: '🎮', level: 2, cost: 350 },
+      { v: 'karaoke', name: '노래방 기기', icon: '🎤', level: 2, cost: 500 },
+      { v: 'pool', name: '당구대', icon: '🎱', level: 3, cost: 800 },
+      { v: 'vr', name: 'VR 헤드셋', icon: '🥽', level: 3, cost: 1200 },
+    ],
+  },
   shop: {
     keep: 9,                                 // 물건마다 보관 한도
     cake: { v: 'bcake', icon: '🎂', name: '생일 케이크', cost: 60, keep: 2 },   // 파티에서 촛불을 켜는 것. 생일이나 100일이 이레 안일 때만 판다

@@ -1,7 +1,7 @@
 //@name simcore
 //@api 3.0
-//@version 1.76.2
-//@display-name SimCore (시뮬 엔진) v1.76.2 🎬 하루 마감 후 첫 배경 수정
+//@version 1.78.0
+//@display-name SimCore (시뮬 엔진) v1.78.0 📅 요일마다 다른 일 맡기기
 //@arg aux_model_mode string auto=환경 자동 판별(기본, 권장) / aux=직접 호출 강제 / lua=루아 브리지 강제 / off=상태 자동갱신 끄기 · 비워 두면 지난 설정
 //@arg module_assets string off=모듈 에셋 안 읽음(기본, 빠름) / on=활성 모듈의 추가 에셋까지 읽음(이미지가 모듈에 사는 봇용, 느림) · 비워 두면 지난 설정
 //@link https://github.com/yuha-665/simcore-release SimCore 배포처
@@ -47,6 +47,7 @@
   const bgmMod = SimCore.require('bgm');           // 🎵 배경음악 (v1.46.0)
   const scheduleMod = SimCore.require('schedule'); // 📅 주간 일정 (v1.28.0) — 게임 패널 8호
   const profileMod = SimCore.require('profile');   // 🔀 프로필 (v1.24.0) — 한 봇에 판 여러 벌, 채팅마다 하나
+  const githubMod = SimCore.require('github');
   const bundleMod = SimCore.require('bundle');     // 🧩 번들 조각 · 업데이트 병합 (v1.25.0)
   const choiceMod = SimCore.require('choice');     // 보조 갈림길 (v1.8.0) — 지연 경로 적용 (v1.14.6)
   const { makeUnstableRng } = SimCore.require('rng');
@@ -408,23 +409,26 @@
   }
   /** 교체·병합 전 백업 (캐릭터당 최근 3개) — 스키마 백업과 같은 결의 안전망. 지문 사본도 같이 넣어 [교체 되돌리기]가 함께 돌린다.
    *  why = 무엇을 하기 전인지(목록에 보인다), undo = 되돌리기 전 상태. 보관했으면 true */
-  async function bundleBackup(char, bases, why = '', undo = false) {
+  async function bundleBackup(char, bases, why = '', undo = false, verify = false) {
     try {
       const head = JSON.stringify({ lorebook: char.globalLore || [], regex: char.customscript || [], bases: bases || {} }).slice(0, -1);
-      await backupPush(bundleBkKeyBase(char), `${head},"why":${JSON.stringify(String(why))}${undo ? ',"undo":true' : ''}}`, undo ? 4 : 3, (a) => typeof a === 'string' && (a === head + '}' || a.startsWith(head + ',"why":')));
+      const saved = await backupPush(bundleBkKeyBase(char), `${head},"why":${JSON.stringify(String(why))}${undo ? ',"undo":true' : ''}}`, undo ? 4 : 3, (a) => typeof a === 'string' && (a === head + '}' || a.startsWith(head + ',"why":')));
+      if (verify && !(await backupRead(saved))?.startsWith(head)) return false;
       return true;
     } catch (e) { console.log('[simcore] 번들 백업 실패:', e.message); return false; }
   }
   /** 브리지 재굽기 (v1.14.6) — 스키마를 바꿨는데 브리지가 옛 템플릿이면 옛 선택지·옛 변수로 보조를 부른다. 번들 넣기와 되돌리기가 같이 쓴다 (v1.59.0) */
-  async function rebakeBridge(why) {
+  async function rebakeBridge(why, target = null) {
     try {
       const c2 = await Risuai.getCharacter();
+      if (target && (turnBusy || c2?.chaId !== target)) return;
       const set = c2 ? bridgeSetForChar(c2) : null; // 🔀 프로필이 있으면 판마다 (v1.24.0)
       if (c2 && set && hasLuaBridge(c2) && bridgeIsStale(c2, set)) { installLuaBridgeOn(c2, set); await Risuai.setCharacter(c2); console.log(`[simcore] ${why} 뒤 루아 브리지 다시 구움`); }
     } catch (e) { console.log(`[simcore] ${why} 뒤 브리지 재굽기 실패:`, e.message); }
   }
   /** 캐릭터에 쓴 뒤의 뒷정리 — 되읽기 대조 · 편집기 작업본 · 루아 브리지. 통째 교체와 조각 병합이 같이 쓴다. 반환: 시스템이 그 스키마로 도는가 */
-  async function bundleAfterWrite(bundled) {
+  async function bundleAfterWrite(bundled, target = null) {
+    const switched = () => target && (turnBusy || !charKey?.startsWith(target + ':'));
     charKey = null;
     await loadForCurrentChar();
     // 되읽기 레이스 방어 (v0.85.1과 동일 사연) — setCharacter 직후의 getCharacter가 옛
@@ -434,16 +438,17 @@
     if (bundled) {
       const want = sig(bundled);
       const gotBase = () => sig((profileList.length ? baseSchema : schema) ?? {}); // 🔀 이 채팅이 프로필이면 schema는 덧칠 얹은 판 (v1.24.0)
-      for (let i = 0; i < 3 && gotBase() !== want; i++) {
+      for (let i = 0; i < 3 && !switched() && gotBase() !== want; i++) {
         await new Promise((res) => setTimeout(res, 350));
         charKey = null;
         await loadForCurrentChar();
       }
       // 편집기 작업본도 번들 스키마로 — 세이브 가져오기와 같은 규약. 안 하면 빈/옛
       // 작업본이 더티 배너로 남아 [지금 적용]이 방금 넣은 스키마를 도로 지우려 든다.
+      if (target && (switched() || gotBase() !== want || (await Risuai.getCharacter())?.chaId !== target)) return false;
       if (editor) loadIntoEditor(bundled, '');
     }
-    if (bundled) await rebakeBridge('번들 교체');
+    if (bundled) await rebakeBridge('번들 교체', target);
     return !!bundled && sig((profileList.length ? baseSchema : schema) ?? {}) === sig(bundled);
   }
   /** 번들 칸에 온 파일이 무엇인가 — { kind: 'piece'|'whole' } 또는 { error } */
@@ -455,22 +460,32 @@
     return bad ? { error: bad } : { kind: 'whole' };
   }
   /** 전체 번들(형식 1) 통째 교체 — v1.0.5부터의 흐름 그대로. 캐릭터에 쓰는 결과는 안 바뀌고, 지문만 정리한다 (v1.25.0) */
-  async function bundleWholeApply(data) {
+  async function bundleWholeApply(data, remote = null) {
     try {
-      const char = await Risuai.getCharacter();
+      let char = await Risuai.getCharacter();
+      if (remote) remote.check(char);
       if (!char) return { ok: false, html: '<span class="status-bad">캐릭터가 선택되지 않음</span>' };
       if (!await canWrite()) return { ok: false, html: `<span class="status-bad">${escapeText(WRITE_OFF_MSG)}</span>` };
       let bases = {};
-      try { bases = await bundleBases(char); } catch { bases = {}; }
-      await bundleBackup(char, bases, `'${data.name || '이름 없는'}' 번들을 넣기 전`);
+      try { bases = await bundleBases(char); } catch { if (remote) throw new Error(BUNDLE_BASE_READ_FAIL); }
+      const saved = await bundleBackup(char, bases, `'${data.name || '이름 없는'}' 번들을 넣기 전`, false, !!remote);
+      if (remote && !saved) throw new Error('현재 카드의 백업을 확인할 수 없어 업데이트를 중단했어요.');
       // 번들 속 스키마를 미리 읽어 둔다 — 적용 검증(되읽기 대조)과 편집기 갱신에 쓴다
       let bundled = null;
       try {
         const entry = data.lorebook.find((l) => l.comment === SCHEMA_LORE_COMMENT);
         if (entry) { const p = JSON.parse(entry.content); if (validateSchema(p).ok) bundled = p; }
       } catch { /* 동봉 스키마 손상 — 없음으로 취급 */ }
+      // 내려받기·백업 사이에 봇이나 작업본이 바뀔 수 있다. 최신 카드에 확인한 내용만 얹는다.
+      if (remote) {
+        char = await Risuai.getCharacter();
+        remote.check(char);
+        if (!bundled) throw new Error('업데이트의 스키마를 읽지 못했어요.');
+      }
       applyBundleToChar(char, data);
       await Risuai.setCharacter(char);
+      // 쓰기가 무시된 환경에서 업데이트 기록만 앞서지 않게 한다.
+      if (remote) await remote.verify(char);
       // 🧩 통째 교체는 조각이 넣은 것까지 갈아 끼운다 — 그 지문을 지우고(사본은 위 백업에), id가 있는 번들이면 자기 지문을 남긴다.
       // 캐릭터에 쓴 바로 뒤에 한다: 아래 뒷정리가 던져도 "넣은 것은 사라졌는데 지문만 남은" 상태가 안 되게
       try {
@@ -478,14 +493,14 @@
         if (bundleMod.validBundleId(data.id)) await saveBundleBase(char, data, bundleMod.fingerprintOf(data));
       } catch (e) { console.log('[simcore] 번들 지문 정리 실패:', e.message); }
       let settled = false;
-      try { settled = await bundleAfterWrite(bundled); }
+      try { settled = await bundleAfterWrite(bundled, remote ? char.chaId : null); }
       catch (e) { console.log('[simcore] 번들 교체 뒤 뒷정리 실패:', e.message); }
       const profKept = (char.globalLore || []).filter((l) => profileMod.profileNameOf(l) != null).length;
       const profBroken = profileList.filter((x) => !x.ok).map((x) => x.name);
       return { ok: true, html: `<span class="status-ok">✓ 교체 완료 — 로어북 ${data.lorebook.length}개`
         + `${Array.isArray(data.regex) ? ` · 정규식 ${data.regex.length}개로 교체` : ''}`
         + `${Array.isArray(data.regexAdd) && data.regexAdd.length ? ` · 정규식 ${data.regexAdd.length}개 덧붙임 (카드 정규식 ${(char.customscript || []).length - data.regexAdd.length}개 유지)` : ''}`
-        + `${settled ? ' · 시스템 인식됨 — 새 채팅에서 [새 시작]으로 시작하세요'
+        + `${settled ? (remote ? ' · 봇 업데이트 완료 — 기존 채팅에서 이어 가세요' : ' · 시스템 인식됨 — 새 채팅에서 [새 시작]으로 시작하세요')
           : bundled ? ' · ⚠ 리수 반영이 늦어요 — 패널을 닫았다 다시 열어 확인해 주세요'
             : data.lorebook.some((l) => l.comment === SCHEMA_LORE_COMMENT)
               ? ' · ⚠ 동봉 ⚙simcore가 검증을 못 넘어 시스템이 꺼졌습니다 — [교체 되돌리기]로 복구'
@@ -656,11 +671,15 @@
   const BUNDLE_RECIPE_PREFIX = 'sim:bundle-recipe:';
   const bundleRecipeKey = (char) => `${BUNDLE_RECIPE_PREFIX}${char.chaId ?? char.name}`;
   /** 이 캐릭터의 내보내기 구성 — [{ id, kind: 'piece'|'whole', name, note, rev, picks }] (조각마다 하나 + 전체 번들 하나) */
-  async function bundleRecipes(char) {
+  async function bundleRecipes(char, strict = false) {
     try {
-      const a = JSON.parse(await Risuai.pluginStorage.getItem(bundleRecipeKey(char)));
+      const a = JSON.parse((await Risuai.pluginStorage.getItem(bundleRecipeKey(char))) ?? 'null');
+      if (a != null && !Array.isArray(a)) throw new Error();
       return Array.isArray(a) ? a.filter((r) => r && typeof r.id === 'string' && (r.kind === 'piece' || r.kind === 'whole')) : [];
-    } catch { return []; }
+    } catch {
+      if (strict) throw new Error('지난 배포 기록을 읽지 못해 중단했어요. [지난 번들 파일에서 구성 되살리기]로 복원해 주세요.');
+      return [];
+    }
   }
   async function saveBundleRecipe(char, recipe) {
     const list = (await bundleRecipes(char)).filter((r) => r.id !== recipe.id && !(recipe.kind === 'whole' && r.kind === 'whole'));
@@ -677,15 +696,37 @@
     } catch { return l; }
   }
   /** 전체 번들 내보내기 — 지금 모양(simcoreBundle: 1) + id·rev. 옛 플러그인도 통째 교체로 그대로 받는다 */
-  async function bundleExportWhole(char) {
+  async function bundleExportWhole(char, github = null) {
     const base = bundleFromChar(char, schema?.meta?.name);
     if (!base.lorebook.length) return { data: base, error: '이 캐릭터의 로어북이 비어 있음 — 내보낼 게 없어요' };
-    const prev = (await bundleRecipes(char)).find((r) => r.kind === 'whole');
-    const id = prev ? prev.id : bundleMod.newBundleId();
-    const rev = (prev && Number.isFinite(Number(prev.rev)) ? Number(prev.rev) : 0) + 1;
-    const data = { simcoreBundle: 1, id, rev, name: base.name, lorebook: base.lorebook.map(stripKeepFromLore), ...(base.regex ? { regex: base.regex } : {}) };
-    try { await saveBundleRecipe(char, { id, kind: 'whole', name: data.name, rev }); }
-    catch (e) { console.log('[simcore] 번들 구성 저장 실패:', e.message); }
+    const prev = (await bundleRecipes(char, !!github)).find((r) => r.kind === 'whole');
+    const githubBase = github ? githubMod.baseOf(base.lorebook).schema : null;
+    // 보통 파일에 기록된 배포처는 제작자용 내보내기에서만 다음 버전으로 잇는다.
+    let source;
+    if (github) source = githubMod.sourceOf(githubBase);
+    else {
+      try { source = githubMod.sourceOf(githubMod.baseOf(base.lorebook).schema); }
+      catch { /* 일반 파일은 ⚙simcore 없이도 내보낼 수 있다 */ }
+    }
+    if (github && source && prev && source.id !== prev.id) throw new Error('카드와 지난 전체 번들의 ID가 달라요. [지난 번들 파일에서 구성 되살리기]로 배포본을 먼저 불러오세요.');
+    const id = prev?.id || source?.id || bundleMod.newBundleId();
+    const rev = Math.max(Number(prev?.rev) || 0, source?.id === id ? source.rev : 0) + 1;
+    let data = { simcoreBundle: 1, id, rev, name: githubBase?.meta.name || base.name, lorebook: base.lorebook.map(stripKeepFromLore), ...(base.regex ? { regex: base.regex } : {}) };
+    if (github) data = githubMod.forExport(data, github.url, github.note, validateSchema);
+    else if (source) {
+      // 일반 파일을 임의로 배포판으로 승격하지 않는다. 상이한 버전 표식은 받는 쪽에 싣지 않는다.
+      const { entry, schema: copy } = githubMod.baseOf(data.lorebook);
+      delete copy.meta.bundleUpdate;
+      data.lorebook = data.lorebook.map(l => l === entry ? { ...l, content: JSON.stringify(copy) } : l);
+    }
+    const url = github ? githubMod.rawUrl(github.url) : prev?.url;
+    try {
+      await saveBundleRecipe(char, { id, kind: 'whole', name: data.name, rev, ...(url ? { url } : {}) });
+      if (github && !(await bundleRecipes(char, true)).some(r => r.kind === 'whole' && r.id === id && r.rev === rev && r.url === url)) throw new Error();
+    } catch (e) {
+      if (github) throw new Error('버전 기록을 저장하지 못했어요. 저장 공간을 확인해 주세요.');
+      console.log('[simcore] 번들 구성 저장 실패:', e.message);
+    }
     return { data };
   }
   /** 조각 내보내기 — 혼자 검증을 못 넘으면 errors만 돌려주고 아무것도 저장하지 않는다(rev도 안 오른다) */
@@ -712,6 +753,10 @@
         rev: Number.isFinite(Number(data.rev)) ? Number(data.rev) : 1, picks, sigs: bundleMod.pickSigs(char, picks) };
     } else if (data && data.simcoreBundle === 1 && bundleMod.validBundleId(data.id)) {
       recipe = { id: data.id, kind: 'whole', name: String(data.name || ''), rev: Number.isFinite(Number(data.rev)) ? Number(data.rev) : 1 };
+      try {
+        const source = githubMod.sourceOf(githubMod.baseOf(data.lorebook).schema);
+        if (source?.id === recipe.id && source.rev === recipe.rev) recipe.url = source.url;
+      } catch { /* 예전 번들에는 업데이트 주소가 없다 */ }
     } else return { error: 'id가 든 번들 파일이 아니에요 — v1.25.0부터 내보낸 번들·조각 파일을 골라 주세요' };
     await saveBundleRecipe(char, recipe);
     return { recipe };
@@ -1730,7 +1775,7 @@
   let questView = { tab: 'offers' };                // 의뢰판 (v1.7.9): 'offers' 게시 | 'mine' 수주 중
   let mapBgShown = { sheet: null, url: null, ask: null };   // 지도 뒤에 지금 깔린 장소 배경 (v1.34.0)
   let mapUi = { cat: null, sel: null, sheet: null }; // 지도 (v1.23.0): 분류 거르기 · 고른 장소 열쇠 · 구경 중인 장(v1.26.0, null = 지금 여기를 따라간다)
-  let scheduleView = { confirm: false };             // 주간 일정 (v1.28.0): ⏩ 빨리 가기 경고 상자가 열렸나
+  let scheduleView = { confirm: false, day: null };  // 주간 일정 (v1.28.0): ⏩ 빨리 가기 경고 상자가 열렸나 · 펼친 요일 칸 '사람:요일' (v1.78.0)
   let questBusy = false;
   let achBorn = null;   // 업적 (v1.63.0): 방금 온 답 { p: 채팅의 저장소, n } — 그 글에서만 뜬다. 채팅을 떠나거나 새로 고치면 지난 것이 또 터지지 않게 비운다. ⚠ 첫 로드가 읽으니 여기 있어야 한다
   let achUi = { group: null, list: false, pick: null, fresh: [] }, achBook = { cha: null, map: {} }, achQueue = [], achRun = null;   // 업적 앱에서 고른 것 · 다른 채팅 기록 · 패널 위에 띄울 차례
@@ -3820,7 +3865,7 @@
     if (!parsed) { console.log('[simcore] 지연 응답 JSON 파싱 실패:', text.slice(0, 150)); return null; }
     if (parsed.truncated) console.log('[simcore] 지연 응답 잘림 — 완성된 항목만 반영');
     const amended = engine.applyChangesToState(schema, session.current, parsed.changes, parsed.reasons, seenText, parsed.suggest, parsed.conflicts, parsed.detected,
-      { sceneMoves: parsed.sceneMoves, clock: parsed.clock, dayPassed: parsed.dayPassed, moveAt: parsed.moveAt }); // 지연 경로도 시각 보고 프롬프트로 물었다 — 안 넘기면 시간이 멈춘다 (v1.19.0)
+      { sceneMoves: parsed.sceneMoves, clock: parsed.clock, dayPassed: parsed.dayPassed, moveAt: parsed.moveAt, sceneStart: parsed.sceneStart }); // 지연 경로도 시각 보고 프롬프트로 물었다 — 안 넘기면 시간이 멈춘다 (v1.19.0)
     session.current = amended.state;
     // 보드 델타 (v0.95) — 지연 경로에서도 적용. 표류 rng는 비시드(소급이라 리롤 정합 무관)
     if (parsed.board && boardMod.boardConfig(schema)) {
@@ -4125,7 +4170,7 @@
             const sess = await landOn(t, outIndex);
             if (!sess) { console.log('[simcore] 지연 결과 폐기 — 다음 턴이 진행됨 (out', outIndex, '/ 지금', lastOutIndex + ')'); lastAux.status = `${lastAux.status || ''} · 지연 결과가 늦게 와서 버림`; return; }
             await applyLate(text, { t, sess, outIndex, seenText });
-            if (sess.current.meta.vnMove?.moves && viewing(t) && lastOutIndex === outIndex && !turnBusy) {
+            if ((sess.current.meta.vnMove?.moves || sess.current.meta.vnMove?.start) && viewing(t) && lastOutIndex === outIndex && !turnBusy) {
               await redrawMessage(t.chaIdx, t.chatIdx, outIndex);
             }
           }, '델타', () => blockedMiss(t, outIndex));
@@ -4351,10 +4396,8 @@
         startWords: from && from.words, startPlace: from && from.place, endWords: end.words, endPlace: end.place, startSky: from && from.sky, endSky: end.sky, startTune: from && from.tune, endTune: end.tune, wasHot: !!mem.hot.get(Math.max(-1, ...[...mem.hot.keys()].filter((k) => k < n))),
         cueScenes: (specs) => { let s = st; return specs.map((x) => vnScene(sch, cfg, s = vnMod.cueState(sch, cfg, s, x))); },   // 무대 지시 (v1.38.0) — 앞 지시에 이어 쌓는다
         sceneMoves: n <= last ? snap?.meta?.vnMove?.moves : null,
-        placeScene: (place) => {
-          const baseState = start || st;
-          return vnScene(sch, cfg, { ...baseState, vars: { ...baseState.vars, [vnMod.placeVarOf(sch)]: place } });
-        },
+        placeScene: (place, at = null) => (at != null && left ? vnScene(schemaForState(left), cfg, vnMod.stateAt(schemaForState(left), left, place, at)) : vnScene(sch, cfg, vnMod.stateAt(sch, start || st, place))),   // at = 단추를 누르기 전 날의 시계 (v1.77.1)
+        sceneStart: n <= last ? snap?.meta?.vnMove?.start ?? null : null, ...vnMod.leftClock(left, start),
         moveAnchor: n <= last ? snap?.meta?.vnMove?.anchor ?? null : null,   // 생성 중인 글엔 지난 턴의 인용이 남아 있다
         prevChars: prev >= 0 ? mem.chars.get(prev) : [], left: left && start && snap ? vnScene(schemaForState(left), cfg, left) : null,   // 단추로 떠난 턴은 답을 쓰기 전에 장소가 바뀌어 있다 — 글이 떠나는 장면부터 시작하면 배경이 앞서간다 (v1.69.0)
         statusHtml: renderFor(idxStr), statusTop: sch.statusUI?.position === 'top', buttons, fsOk: clickable,
@@ -5491,7 +5534,7 @@
         armed: !!session.current.meta.armed[a.id],
         disabled: !avail.ok,
         reason: !avail.ok && avail.reason === '조건 미충족' && a.when
-          ? `조건 미충족 — ${humanCond(a.when)}` : (avail.reason ?? ''),
+          ? engine.lockReason(schema, session.current, a.when) ?? `조건 미충족 — ${humanCond(a.when)}` : (avail.reason ?? ''),   // 봇이 까닭을 글로 적어 두는 조건(why == "")이면 그 글을 그대로 (v1.78.0)
       };
     });
   }
@@ -5601,7 +5644,7 @@
       const label = def?.label ?? actionId;
       // 이유가 '조건 미충족'뿐이면 조건을 사람 말로 풀어 붙인다 (v0.85.3)
       const why = r.blocked === '조건 미충족' && def?.when
-        ? `조건 미충족 — ${humanCond(def.when)}` : r.blocked;
+        ? engine.lockReason(schema, session.current, def.when) ?? `조건 미충족 — ${humanCond(def.when)}` : r.blocked;
       // 규칙 #6 — 게임 패널이 떠 있는 동안 호스트 알림(Risuai.alert)은 우리 전체화면 iframe
       // **뒤에** 떠서 문구가 안 보이고 닫을 수도 없다 (실사고: 패널의 잠긴 액션 클릭).
       // 패널이 보이면 패널 안 공지줄(gameNotice)로, 아니면 기존대로 호스트 알림으로.
@@ -5696,6 +5739,22 @@
       #sc-game .scs-name { flex:0 0 auto; min-width:56px; color:#9db8e8; font-size:12.5px; }
       #sc-game .scs-chips { display:flex; flex-wrap:wrap; gap:6px; }
       #sc-game .scs-mark { color:#5d6b87; font-size:12px; }
+      /* 요일 글과 요일별 칸 (v1.78.0) */
+      #sc-game .scs-week { display:grid; grid-template-columns:repeat(auto-fit,minmax(118px,1fr)); gap:6px; padding:6px 10px 8px; }
+      #sc-game .scs-wd { display:flex; gap:7px; align-items:baseline; min-width:0; padding:6px 9px; border:1px solid #2b3d63; border-radius:8px; font-size:12px; line-height:1.4; color:#a7b4cc; }
+      #sc-game .sct .scs-week { padding:0 0 9px; }
+      #sc-game .sct .scs-wd { font-size:13px; background:var(--sct-card); border-color:var(--sct-line); color:var(--sct-dim); }
+      #sc-game .sct .scs-wd.scs-today { border-color:var(--sct-accent); }
+      #sc-game .scs-wd b { flex:0 0 auto; color:#dfe7f5; }
+      #sc-game .sct .scs-wd b { color:var(--sct-ink); }
+      #sc-game .scs-wd span { min-width:0; overflow-wrap:anywhere; }
+      #sc-game .scs-wd.scs-today { border-color:#5b8def; }
+      #sc-game .scs-wd.scs-past, #sc-game .scs-dc.scs-past { opacity:.5; }
+      #sc-game .scs-dc small { margin-right:5px; font-size:.85em; opacity:.7; }
+      #sc-game .scs-dc.scs-open { outline:2px solid #5b8def; outline-offset:1px; opacity:1; }
+      #sc-game .scs-crew .scs-open-row { margin:2px 10px 4px; padding:8px 0; border-top:1px dashed #2b3d63; align-items:flex-start; }
+      #sc-game .scs-open-row .scs-mark { align-self:center; }
+      #sc-game .scs-reset { border-style:dashed; color:#a7b4cc; }
       #sc-game .scs-ff { margin-top:12px; display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
       #sc-game .scs-confirm { border:1px solid #7a5d1e; border-radius:10px; background:#241c0b; padding:10px 12px; }
       #sc-game .scs-confirm p { margin:0 0 4px; width:100%; color:#ffd166; font-size:13px; }
@@ -5946,7 +6005,7 @@
     questView = { tab: 'offers' };   // 의뢰판은 열 때마다 게시부터
     mapBgShown = { sheet: null, url: null, ask: null };
     mapUi = { cat: null, sel: null, sheet: null };   // 지도는 열 때마다 전체·고른 것 없이 · 지금 여기의 장부터
-    scheduleView = { confirm: false };               // 주간 일정은 경고 상자 닫힌 채로
+    scheduleView = { confirm: false, day: null };    // 주간 일정은 경고 상자 닫힌 채로
     castUi = { body: '', name: null, amount: 0, note: null };
     achUi = { ...achUi, group: null, pick: null };
     applyGameCss();
@@ -6037,7 +6096,17 @@
   /** 📅 본문 — 제목 아래 전부. 패널과 태블릿 앱(v1.31.0)이 같이 쓴다 */
   function scheduleBody(card, cfg, m, opts = {}) {
     // 사람별 배정 (v1.30.0) — 사람마다 이름·상태 한 줄, 담당 칩, 쉬는 날 칩
-    const crew = engine.crewPanel(schema, session.current);
+    const crew = engine.crewPanel(schema, session.current), week = engine.weekPanel(schema, session.current);
+    const make = (tag, className, textContent = '') => Object.assign(document.createElement(tag), { className, textContent });
+    if (week.length) {   // 요일 글 (v1.78.0) — 그날 요리와 명절을 보며 배정을 맞춘다
+      const strip = make('div', 'scs-week');
+      for (const d of week) {
+        const cell = make('div', `scs-wd${d.today ? ' scs-today' : ''}${d.past ? ' scs-past' : ''}`);
+        cell.append(make('b', '', d.day), make('span', '', d.text));
+        strip.appendChild(cell);
+      }
+      card.appendChild(strip);
+    }
     for (const c of crew) {
       const box = document.createElement('div');
       box.className = 'scs-crew';
@@ -6072,6 +6141,7 @@
         row.appendChild(chips);
         box.appendChild(row);
       }
+      if (c.week) crewWeek(box, c, week);
       card.appendChild(box);
     }
     for (const d of crew.length || cfg.crew ? [] : m.days) {
@@ -6118,6 +6188,33 @@
     }
   }
 
+  /** 요일별 줄 (v1.78.0) — 요일마다 그날 하는 일. 누르면 그날 고를 것이 아래에 펼쳐지고, 고른 뒤에도 펼친 채라 다른 요일로 바로 넘어간다 */
+  function crewWeek(box, c, info) {
+    const make = (tag, className, textContent = '') => Object.assign(document.createElement(tag), { className, textContent });
+    const row = (name, cls = '') => { const r = make('div', `scs-day${cls}`), chips = make('div', 'scs-chips'); r.append(make('span', 'scs-name', name), chips); box.appendChild(r); return chips; };
+    const days = row('요일별'), open = c.week.find((d) => scheduleView.day === `${c.id}:${d.day}`);
+    for (const d of c.week) {
+      const chip = make('button', `scg-chip scs-dc${d.set ? ' scg-on' : ''}${d === open ? ' scs-open' : ''}${d.past ? ' scs-past' : ''}`);
+      chip.append(make('small', '', d.day), make('span', '', d.job));
+      chip.title = d.past ? '지난 요일이에요 — 바꾸면 다음 주부터예요' : d.set ? '이날만 따로 정했어요' : '담당과 쉬는 날을 따라요';
+      chip.onclick = () => { scheduleView.day = d === open ? null : `${c.id}:${d.day}`; gameNotice = null; renderGamePanel(); };
+      days.appendChild(chip);
+    }
+    if (c.week.some((d) => d.set)) {
+      const all = make('button', 'scg-chip scs-reset', '↺ 모두 담당대로');
+      all.onclick = () => onCrewPick(c, 'clear', null);
+      days.appendChild(all);
+    }
+    if (!open) return;
+    const chips = row(`${open.day}요일`, ' scs-open-row'), note = info.find((x) => x.day === open.day)?.text;
+    for (const opt of [null, ...c.job.options, c.restWord]) {
+      const chip = make('button', `scg-chip${(opt == null ? !open.set : open.set && opt === open.job) ? ' scg-on' : ''}`, opt ?? '담당대로');
+      chip.onclick = () => onCrewPick(c, 'day', opt, open.day);
+      chips.appendChild(chip);
+    }
+    if (note) chips.appendChild(make('span', 'scs-mark', note));
+  }
+
   async function onSchedulePick(day, value) {
     if (!session || !schema) return;
     if (turnBusy) { gameNotice = TURN_BUSY_MSG; renderGamePanel(); return; }   // v1.58.1 — 턴 중에 고르면 응답이 덮어 사라진다
@@ -6130,13 +6227,13 @@
     await commitPanelChanges(r.changes, '일정 변경');
   }
 
-  async function onCrewPick(c, kind, value) {
+  async function onCrewPick(c, kind, value, day = null) {
     if (!session || !schema) return;
     if (turnBusy) { gameNotice = TURN_BUSY_MSG; renderGamePanel(); return; }
     const varsById = Object.fromEntries((schema.vars || []).map((v) => [v.id, v]));
-    const r = scheduleMod.applyCrewPick(scheduleMod.scheduleConfig(schema), varsById, session.current.vars, c.id, kind, value);
+    const r = scheduleMod.applyCrewPick(scheduleMod.scheduleConfig(schema), varsById, session.current.vars, c.id, kind, value, day, scheduleWeekdays());
     if (r.error) { gameNotice = `⚠ ${r.error}`; renderGamePanel(); return; }
-    gameNotice = `✓ ${c.label} — ${kind === 'rest' ? '쉬는 날 ' : ''}${value}`;
+    gameNotice = `✓ ${c.label} — ${kind === 'clear' ? '모든 요일을 담당대로' : kind === 'day' ? `${day}요일 ${value ?? '담당대로'}` : `${kind === 'rest' ? '쉬는 날 ' : ''}${value}`}`;
     await commitPanelChanges(r.changes, '배정 변경');
   }
 
@@ -8578,6 +8675,184 @@
     catch {}
   }
 
+  // GitHub 업데이트 — 패널을 열면 로컬 표식만 읽는다. 확인할 때 받은 사본을 그대로 적용한다.
+  let syncGithubCard = null;
+  function bindGithubCard(download, clearFilePlan) {
+    const el = (key) => document.getElementById('sc-gh-' + key);
+    const address = el('url'), check = el('check'), apply = el('apply'), report = el('report');
+    const publish = el('export'), note = el('note'), result = el('result');
+    const changed = '봇이나 설정이 바뀌었어요. 현재 봇에서 다시 확인해 주세요.';
+    const expired = '확인 시간이 지났어요. [업데이트 확인]을 다시 눌러 주세요.';
+    let view, pending, timer;
+    function say(target, text, status = '') {
+      target.className = status ? 'status-' + status : '';
+      target.textContent = text;
+    }
+    function reset() {
+      clearTimeout(timer);
+      pending = null;
+      apply.hidden = el('cancel').hidden = true;
+      say(report, '');
+    }
+    function lock(on) {
+      check.disabled = publish.disabled = apply.disabled = address.disabled = note.disabled = on;
+    }
+    function guard() {
+      if (turnBusy) throw new Error(TURN_BUSY_MSG);
+      if (editorDiffersFromInstalled()) throw new Error('편집기에 적용하지 않은 작업본이 있어요. 편집 작업공간에서 먼저 정리해 주세요.');
+    }
+    function ensure(char) {
+      if (!char?.chaId || !charKey || !charKey.startsWith(char.chaId + ':') || panelStatus.state !== 'ok')
+        throw new Error('이 봇의 심코어를 먼저 불러오세요. 처음 설치할 때는 [번들 넣기]를 써 주세요.');
+    }
+    const snapshot = (char) => JSON.stringify([char.globalLore, char.customscript || []]);
+    function assertSame(p, char) {
+      guard();
+      if (view !== p.view || char?.chaId !== p.id || charKey !== p.key || address.value !== p.input || snapshot(char) !== p.snapshot)
+        throw new Error(changed);
+      if (p.until && Date.now() > p.until) throw new Error(expired);
+    }
+    // 쓰기를 거부하고도 성공을 돌려주는 환경, 직후 잠깐 옛 값을 읽는 환경 양쪽을 다룬다.
+    async function verify(written) {
+      const wanted = snapshot(written);
+      for (let i = 0; i <= 3; i++) {
+        if (i) await new Promise(resolve => setTimeout(resolve, 350));
+        const c = await Risuai.getCharacter();
+        if (c?.chaId !== written.chaId) throw new Error('캐릭터가 바뀌어 결과를 확인하지 못했어요. 원래 카드에서 확인해 주세요.');
+        if (snapshot(c) === wanted) return;
+      }
+      throw new Error('카드에서 새 번들을 확인하지 못했어요. 쓰기 권한과 [교체 되돌리기]를 확인해 주세요.');
+    }
+    function describe(source) {
+      el('version').textContent = source ? '설치됨 · r' + source.rev : '처음 연결';
+      el('source').textContent = source
+        ? '배포처 · ' + decodeURIComponent(source.url.split('/').slice(3, 5).join('/')) + '　·　' + source.id
+        : '신뢰하는 제작자의 파일만 확인하세요. 첫 적용 후 주소를 기억해요.';
+    }
+    el('cancel').onclick = reset;
+    address.oninput = () => { reset(); say(result, ''); };
+    check.onclick = async () => {
+      if (check.disabled) return;
+      reset();
+      if (turnBusyNote(report)) return;
+      const p = { view, key: charKey, input: address.value };
+      lock(true);
+      try {
+        guard();
+        const url = githubMod.rawUrl(p.input);
+        const char = await Risuai.getCharacter();
+        ensure(char);
+        const current = githubMod.sourceOf(githubMod.baseOf(char.globalLore).schema);
+        if (current && current.url !== url) throw new Error('연결한 배포처와 달라요. 주소가 바뀌었다면 새 파일을 확인하고 [번들 넣기]로 교체하세요.');
+        p.id = char.chaId;
+        p.snapshot = snapshot(char);
+        assertSame(p, char);
+        say(report, 'GitHub에서 번들을 확인하고 있어요…');
+        const data = await githubMod.fetchBundle(Risuai, url);
+        const bases = await bundleBases(char);
+        assertSame(p, await Risuai.getCharacter());
+        const plan = githubMod.prepare(char, data, url, validateSchema, bases[data?.id]);
+        const revs = (plan.prev ? '현재 r' + plan.prev : '첫 연결') + ' → 배포 r' + plan.data.rev;
+        if (plan.status !== 'new') {
+          say(report, revs + (plan.status === 'current' ? ' · 최신 버전이에요.' : ' · 설치된 버전이 더 높아요.'), 'ok');
+          return;
+        }
+        // 배포자가 쓴 내용은 자체 안내와 구분하고 HTML로 해석하지 않는다.
+        const line = (text, cls = '') => {
+          const node = document.createElement('div');
+          node.textContent = text;
+          node.className = cls;
+          report.appendChild(node);
+        };
+        say(report, '');
+        line(revs + '　·　' + plan.name, 'sc-gh-title');
+        line(url, 'sc-gh-meta');
+        line('번들 ID · ' + data.id + (plan.oldCrew || plan.newCrew ? '　·　배정 인원 ' + plan.oldCrew + '명 → ' + plan.newCrew + '명' : ''), 'sc-gh-meta');
+        if (typeof data.note === 'string' && data.note.trim()) {
+          line('제작자 변경 내역', 'sc-gh-label');
+          line(data.note.trim().slice(0, 1000), 'sc-gh-changes');
+        }
+        const regex = data.regex ? '정규식 전체 교체 (' + data.regex.length + '개)' : data.regexAdd?.length ? '정규식 ' + data.regexAdd.length + '개 추가·갱신' : '정규식 유지';
+        line('로어북 전체 교체 (' + data.lorebook.length + '개) · ' + regex, 'sc-gh-label status-warn');
+        if (Object.values(bases).some(b => b.format === 2)) line('기존 조각은 업데이트 후 다시 넣어야 할 수 있어요.');
+        line('직접 수정한 내용도 교체돼요. 자동 백업 후 적용합니다. 60초 안에 눌러 주세요.');
+        pending = { ...p, data: plan.data, until: Date.now() + 60000 };
+        apply.hidden = el('cancel').hidden = false;
+        timer = setTimeout(() => { reset(); say(report, expired, 'warn'); }, 60000);
+      } catch (e) {
+        if (p.view === view) say(report, '확인 실패 · ' + e.message, 'bad');
+      } finally { lock(false); }
+    };
+    apply.onclick = async () => {
+      if (apply.disabled || !pending) return;
+      const p = pending;
+      reset();
+      if (turnBusyNote(report)) return;
+      lock(true);
+      try {
+        clearFilePlan();
+        say(report, '기존 설정을 백업하고 적용하고 있어요…');
+        const r = await bundleWholeApply(p.data, { check: c => assertSame(p, c), verify });
+        if (r.ok) renderPanel();
+        if (p.key === charKey || p.view === view) report.innerHTML = r.html;
+      } catch (e) { say(report, '업데이트 실패 · ' + e.message, 'bad'); }
+      finally { lock(false); }
+    };
+    // 제작용 원본에는 배포 표식을 덮어쓰지 않는다. 지난 발행 주소는 이 카드의 내보내기 기록에서만 꺼낸다.
+    el('card').querySelector('details').ontoggle = async (ev) => {
+      if (!ev.target.open) return;
+      const start = view;
+      try {
+        const char = await Risuai.getCharacter();
+        ensure(char);
+        const prev = (await bundleRecipes(char, true)).find(r => r.kind === 'whole');
+        if (start !== view || !prev?.url) return;
+        const url = githubMod.rawUrl(prev.url);
+        if (!address.value && !address.disabled) address.value = url;
+        say(el('last'), '지난 배포 r' + prev.rev + ' · ' + url + ' (주소를 옮기면 기존 사용자는 새 파일을 직접 넣어야 해요.)');
+      } catch (e) { if (start === view) say(el('last'), e.message, 'warn'); }
+    };
+    publish.onclick = async () => {
+      if (publish.disabled || turnBusyNote(result)) return;
+      reset();
+      const start = view;
+      lock(true);
+      try {
+        guard();
+        const url = githubMod.rawUrl(address.value);
+        const char = await Risuai.getCharacter();
+        ensure(char);
+        if (view !== start) throw new Error(changed);
+        const r = await bundleExportWhole(char, { url, note: note.value });
+        if (r.error) throw new Error(r.error);
+        const now = await Risuai.getCharacter();
+        if (view !== start || now?.chaId !== char.chaId || snapshot(now) !== snapshot(char)) throw new Error(changed);
+        guard();
+        const filename = decodeURIComponent(url.split('/').pop()).replace(/[<>:"|?*]/g, '_');
+        download(r.data, filename);
+        say(el('last'), '최근 내보내기 r' + r.data.rev + ' · ' + url);
+        say(result, 'r' + r.data.rev + ' · ' + r.data.id + ' · ' + filename + '\n전체 로어북과 카드 정규식을 확인한 뒤 위 주소에 직접 올리세요. 봇과 저장소는 변경하지 않았어요.', 'ok');
+      } catch (e) { say(result, '내보내기 실패 · ' + e.message, 'bad'); }
+      finally { lock(false); }
+    };
+    return () => {
+      const meta = panelStatus.state === 'ok' && session ? baseSchema?.meta : null;
+      const key = JSON.stringify([charKey, meta?.bundleUpdate]);
+      if (view === key) return;
+      view = key;
+      reset();
+      address.value = note.value = '';
+      say(el('last'), '');
+      el('card').querySelector('details').open = false;
+      say(result, '');
+      try {
+        const source = githubMod.sourceOf({ meta });
+        describe(source);
+        if (source) address.value = source.url;
+      } catch (e) { describe(null); say(report, e.message, 'warn'); }
+    };
+  }
+
   function buildPanelSkeleton() {
     if (panelBuilt) return;
     panelBuilt = true;
@@ -9038,6 +9313,23 @@
       #sc-root .sc-save-action .sc-card-desc { flex:1; }
       #sc-root .sc-save-action button { width:100%; margin-top:12px; }
       #sc-root .sc-option-card { margin-top:12px; }
+      #sc-root #sc-gh-card { overflow-wrap:anywhere; }
+      #sc-root #sc-gh-card .sc-card-head { align-items:center; flex-wrap:wrap; margin-bottom:8px; }
+      #sc-root #sc-gh-version { color:var(--sc-muted); font-size:12px; }
+      #sc-root #sc-gh-card .sc-gh-row { display:flex; flex-wrap:wrap; gap:8px; margin:5px 0 7px; }
+      #sc-root #sc-gh-url { flex:1 1 250px; min-width:0; width:100%; }
+      #sc-root #sc-gh-card button { flex:0 0 auto; max-width:100%; }
+      #sc-root #sc-gh-note { width:100%; min-width:0; resize:vertical; margin:5px 0; }
+      #sc-root #sc-gh-card details { margin-top:12px; border-top:1px solid var(--sc-line); padding-top:10px; }
+      #sc-root #sc-gh-card summary { cursor:pointer; font-size:13px; font-weight:600; }
+      #sc-root #sc-gh-card details label { display:block; font-size:13px; margin-top:8px; }
+      #sc-root #sc-gh-report:not(:empty), #sc-root #sc-gh-result:not(:empty) { white-space:pre-wrap; margin-top:10px; padding:10px; background:var(--sc-field); border-radius:4px; font-size:13px; line-height:1.6; }
+      #sc-root #sc-gh-card .sc-gh-title { color:var(--sc-text-strong); font-size:15px; font-weight:700; margin-bottom:4px; }
+      #sc-root #sc-gh-card .sc-gh-meta { color:var(--sc-muted); font-size:12px; }
+      #sc-root #sc-gh-card .sc-gh-label { margin-top:10px; font-weight:700; }
+      #sc-root #sc-gh-card .sc-gh-changes { padding:5px 10px; border-left:2px solid #5b8def; background:var(--sc-surface); margin-top:4px; }
+      #sc-root #sc-gh-report ~ button { margin:10px 5px 0 0; }
+      #sc-root #sc-gh-card button[hidden] { display:none; }
       @media (hover:hover) and (pointer:fine) {
         #sc-root button:hover:not(:disabled) { background:#2c343d !important; border-color:var(--sc-accent) !important; }
         #sc-root .sce .sce-feature-button:hover:not(:disabled) { background:transparent !important;
@@ -9354,6 +9646,30 @@
               가져올 때 동봉된 스키마도 함께 복원</label>
             <p class="sc-card-desc">켜면 세이브의 변수·규칙·이벤트·액션까지 복원해요. 기존 스키마는 자동 백업되며
               편집 작업공간의 백업 복원으로 되돌릴 수 있어요. 끄면 현재 스키마를 유지하고 호환되는 변수값만 가져와요.</p>
+          </section>
+          <section class="sc-card sc-option-card" id="sc-gh-card">
+            <div class="sc-card-head">
+              <h3 class="sc-card-title">GitHub 봇 업데이트</h3>
+              <span id="sc-gh-version"></span>
+            </div>
+            <label for="sc-gh-url" class="sc-card-desc">공개 GitHub 번들 주소</label>
+            <div class="sc-gh-row">
+              <input id="sc-gh-url" type="url" spellcheck="false" autocomplete="off" maxlength="2048" placeholder="제작자가 안내한 .json 파일 주소">
+              <button id="sc-gh-check">업데이트 확인</button>
+            </div>
+            <p class="sc-card-desc" id="sc-gh-source"></p>
+            <div id="sc-gh-report" aria-live="polite"></div>
+            <button id="sc-gh-apply" class="primary" hidden>업데이트 적용</button>
+            <button id="sc-gh-cancel" hidden>취소</button>
+            <details>
+              <summary>제작자용 · GitHub 배포</summary>
+              <p class="sc-card-desc">위에 배포할 파일의 주소를 넣고, 내려받은 전체 번들을 직접 GitHub에 올려 주세요. 다음 판도 같은 카드에서 내보내 같은 주소의 파일을 교체하세요. 심코어에는 계정이나 토큰을 입력하지 마세요.</p>
+              <div class="sc-card-desc" id="sc-gh-last"></div>
+              <label for="sc-gh-note">변경 내용 (선택)</label>
+              <textarea id="sc-gh-note" rows="2" maxlength="1000" placeholder="받는 사람이 적용 전에 볼 내용"></textarea>
+              <button id="sc-gh-export">GitHub용 전체 번들 내보내기</button>
+              <div id="sc-gh-result" aria-live="polite"></div>
+            </details>
           </section>
           <section class="sc-card sc-option-card">
             <h3 class="sc-card-title">🧳 개조 번들 (배포 도구)</h3>
@@ -9948,6 +10264,10 @@ count(목록)  has(목록, "항목")</pre>
       renderPanel();
     };
 
+    syncGithubCard = bindGithubCard((data, file) => downloadJson(data, file), () => {
+      bundlePending = bundleHeld = null;
+      bundleRep().textContent = '';
+    });
     // ── 개조 번들 (v1.0.5) · 🧩 조각 (v1.25.0) ──
     const bundleRep = () => document.getElementById('sc-bundle-report');
     let bundlePending = null; // { data, kind: 'piece'|'whole', until, choices, fresh, restOpen }
@@ -11120,6 +11440,7 @@ count(목록)  has(목록, "항목")</pre>
 
   function renderPanel() {
     buildPanelSkeleton();
+    syncGithubCard?.();
     panelDrawn = session?.current ?? null; panelDrawnBusy = turnBusy;
     const st = document.getElementById('sc-status');
     const charName = String(panelStatus.charName || '').trim();

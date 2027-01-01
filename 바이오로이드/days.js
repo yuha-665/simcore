@@ -187,7 +187,10 @@ function buildDays({ people, int, Q1, SUN, square, goods, counts = [], marks = [
     times: (v) => `(${v} != "" ? ${Y.feast} : 1)`, name: (v) => pickBy(v, LEADS.map((d) => [d.id, Q(d.label)]), '""'),
   };
 
-  return { calendar, feast, vars, personVars, derived, actions, events, NIGHT, papers, notices, tab,
+  // 쉬는 날은 아침의 일력과 달력 앱에만 보였다 — 평일이 명절이면 일하는 날인 줄 알고 [같이 일하기]를 눌렀다(rev 66)
+  const todo = { when: 'holiday', text: '{day_icon} 오늘은 {day_name} — 다 같이 쉬는 날. 일하려면 휴일 특근을 켠다', tab: 'cal', tone: 'ok' };
+
+  return { calendar, feast, vars, personVars, derived, actions, events, NIGHT, papers, notices, tab, todo,
     onTurn: [{ list: 'plans', expire: 'elapsed' }], allow: [{ id: 'plans' }],
     born: (p) => ({ set: `${p.id}_birth`, expr: 'year + "-" + month + "-" + dom' }),
     line: '{day_say != "" or day_soon != "" or fair_say != "" ? "달력: " + (day_say != "" ? "오늘 " + day_say : "") + (fair_say != "" ? " · 품평회 " + fair_say : "") + (day_say != "" and day_soon != "" ? " / " : "") + (day_soon != "" ? "이레 안 " + day_soon : "") : ""}' };

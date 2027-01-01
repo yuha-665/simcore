@@ -31,11 +31,27 @@ function buildTalk({ people, SUN, NONE, orderQty, unitOf, buyers, more = [] }) {
       { id: `${id}_done`, room, when: `${now} and order_left == 0`, quiet: true, title: say.doneTitle, text: say.done },
     ];
   };
+  // 20인판 알림 160개 안에서 발신처별 한 줄을 쓴다. 첫 인사는 예전 키 1 그대로, 의뢰는 번호마다 제안·완료 한 통씩.
+  const first = 'side_no == 0', offer = 'side_stage == "제안"', done = 'side_stage == "완료"';
+  const posted = `side_no > 0 and ((${offer} and elapsed <= side_due) or ${done})`, byBram = `side_buyer == ${Q(BRAM)}`;
+  const sideKey = `side_no * 2 + (${done} ? 1 : 0)`;
+  const item = 'side_good + " " + side_qty + side_unit';
+  const intro = '정제소 새 매니저지. 이번에도 안 올 줄 알았는데. 잡화점 브램이다. 술 남으면 딴 데 넘기지 말고 나한테 먼저 보여 줘.';
+  const bramPost = {
+    id: 'bram_hello', room: 'bram', go: 'orders', when: `${first} or (${byBram} and ${posted})`, key: `${first} ? 1 : ${sideKey}`,
+    title: `{${first} ? "" : (${offer} ? "납품 의뢰" : "의뢰한 물건 잘 받았다")}`,
+    text: `{${first} ? ${Q(intro)} : (${offer} ? side_title + " — " + side_deadline + " " + ${item} + " 부탁할 수 있겠나? 되면 의뢰를 받아 줘." : ${item} + " 다 왔다. 총 " + side_paid + "cr 보냈어. 덕분에 한시름 놨다.")}`,
+  };
+  const coopPost = {
+    id: 'coop_side', room: 'coop', go: 'orders', when: `side_buyer != "" and side_buyer != ${Q(BRAM)} and ${posted}`, key: sideKey,
+    title: `{${offer} ? "납품 의뢰" : "의뢰 완료"} · {side_buyer}`,
+    text: `{${offer} ? side_title + " — " + side_deadline + " " + ${item} + " 부탁드립니다. 의뢰를 확인하고 수락하거나 거절해 주세요." : ${item} + " 모두 받았습니다. 총 " + side_paid + "cr 지급했습니다. 제때 보내 주셔서 감사합니다."}`,
+  };
   return {
     label: '메신저', icon: '💬', carry: 'day',   // '톡방'으로 하지 않는다 — 도트 글꼴에서 '독방'으로 읽힌다
     firstChance: 0.04, cooldown: 20, firstGap: T.bond.gap,   // 방마다 따로 굴린다 — 혼자 스물두 입력, 셋이면 아홉, 여섯이면 대여섯 입력에 한 번꼴(재 봄). 전의 0.06 · 10은 여섯이면 서너 입력에 한 번이 됐다
    
-    guide: '정제소 벽마다 붙은 낡은 단말로 주고받는 톡이다. 한 통에 한두 문장, 그 사람 말투 그대로 — 이모티콘은 그 사람다울 때만. 매니저와 지금 같은 자리에 있는 사람은 먼저 톡을 보내지 않는다. 값 · 수량 · 날짜는 적힌 것만 쓰고, 거래나 약속을 새로 만들지 마라 — 사고파는 일은 톡이 아니라 장터에서 한다.',
+    guide: '정제소 벽마다 붙은 낡은 단말로 주고받는 톡이다. 한 통에 한두 문장, 그 사람 말투 그대로 — 이모티콘은 그 사람다울 때만. 매니저와 지금 같은 자리에 있는 사람은 먼저 톡을 보내지 않는다. 값 · 수량 · 날짜는 적힌 것만 쓰고, 거래나 약속을 새로 만들지 마라. 의뢰 제안은 아직 수락 전이다. 수락·거절과 납품은 장터에서 처리한 결과만 따른다.',
     context: '[지금] {date}({weekday}) {tod} · 날씨 {sky_name} {temp}°C · 매니저는 {location}에 있다',
     people: {
       ...Object.fromEntries(people.map((p) => [p.name, {
@@ -47,7 +63,7 @@ function buildTalk({ people, SUN, NONE, orderQty, unitOf, buyers, more = [] }) {
       }])),
       [BRAM]: {
         voice: '말이 짧고 무뚝뚝한 반말. 잡화점을 하며 픽업트럭을 모는 장사꾼이다. 술 이야기면 반색하고, 가끔 마을 소문을 한마디 흘린다.',
-        now: `정제소에 넣은 술 주문 — {${oneOf('order_good', bramGoods)} and order_left > 0 ? order_left + "병 남음, " + order_due : "지금은 없다"} · {price_when} 술값은 {liquor_adj > 0 ? "올랐다" : (liquor_adj < 0 ? "내렸다" : "평소와 같다")} · 정제소의 전 주인(매니저의 먼 친척) 이야기 — {story_told ? "오랜 친구였다고 매니저에게 다 털어놓은 뒤다. 물으면 짧게 답한다" : "물으면 다음에 하자며 얼버무린다"}`,
+        now: `정제소에 넣은 정기 술 주문 — {${oneOf('order_good', bramGoods)} and order_left > 0 ? order_left + "병 남음, " + order_due : "지금은 없다"}{${byBram} and side_no > 0 ? " · 별도 의뢰 " + side_stage + " — " + side_title + " · " + ${item} + (${offer} ? ", " + side_deadline : (side_stage == "수락" ? " 중 " + side_left + side_unit + " 남음, " + side_deadline : "")) : ""} · {price_when} 술값은 {liquor_adj > 0 ? "올랐다" : (liquor_adj < 0 ? "내렸다" : "평소와 같다")} · 정제소의 전 주인(매니저의 먼 친척) 이야기 — {story_told ? "오랜 친구였다고 매니저에게 다 털어놓은 뒤다. 물으면 짧게 답한다" : "물으면 다음에 하자며 얼버무린다"}`,
       },
     },
     rooms: [
@@ -59,7 +75,7 @@ function buildTalk({ people, SUN, NONE, orderQty, unitOf, buyers, more = [] }) {
     ],
     notices: [
       ...people.filter((p) => HELLO[p.id]).map((p) => ({ id: `${p.id}_hello`, room: p.id, when: 'true', text: HELLO[p.id] })),
-      { id: 'bram_hello', room: 'bram', when: 'true', text: '정제소 새 매니저지. 이번에도 안 올 줄 알았는데. 잡화점 브램이다. 술 남으면 딴 데 넘기지 말고 나한테 먼저 보여 줘.' },
+      bramPost, coopPost,
       ...orders('coop', 'coop', coopGoods, { title: '{feast_name != "" ? "대목 주문" : "새 납품 주문"}', first: '"인수를 축하드립니다. " + order_good + " 소질로 배양을 맡기셨다기에 첫 주문은 " + order_good + "로 넣었습니다. "', order: '{feast_name != "" ? feast_name + "에 쓸 몫이라 웃돈이 두 배입니다. 시세가 내려도 평소 값은 쳐 드립니다. " : ""}다 채우시면 웃돈 {order_ask}cr를 드립니다.', dueTitle: '납품 마지막 날', due: '아직 남았습니다. 오늘 밤에 마감합니다.', doneTitle: '납품 확인', done: '{order_good} 주문을 모두 받았습니다. 웃돈까지 장부에 넣었습니다.' }),
       ...orders('bram', 'bram', bramGoods, { title: '{feast_name != "" ? "대목 술 주문" : "술 주문"}', first: '"술 소질로 배양을 맡겨 뒀다며. 그래서 첫 주문은 술이다. "', order: '{feast_name != "" ? feast_name + "에 풀 술이다. 웃돈은 두 배, 술값이 내려도 평소 값은 쳐 준다. " : ""}다 채우면 {order_ask}cr 더 얹어 준다.', dueTitle: '오늘까지다', due: '아직 안 왔어. 문 닫기 전에 보내.', doneTitle: '잘 받았다', done: '약속한 웃돈도 넣었다. 다음에도 부탁해.' }),
       ...more,

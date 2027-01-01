@@ -94,6 +94,7 @@ PowerShell의 `Set-Content` · `-replace`로 한글 파일을 고치지 않는�
 | 내장 템플릿이 무엇을 열고 닫았나 | [references/templates.md](references/templates.md) | 예시를 고를 때 |
 | 리수가 실제로 하는 일 | [references/risu-facts.md](references/risu-facts.md) | 훅 · 권한 · CSS · 스트리밍을 만지기 전에 해당 절 |
 | 공지 · 가이드를 쓴다 · 배포한다 | [references/publishing.md](references/publishing.md) | 전부. 지난 공지와 배포는 `docs/배포-기록.md` |
+| GitHub에서 봇을 업데이트 · 배포용 전체 번들 만들기 | [references/bot-design.md](references/bot-design.md) | GitHub 봇 업데이트 |
 | 모듈 지도 · 번들 규약 · 빌려 온 것 | `SOURCES.md` | |
 | 왜 이렇게 만들었나 | `docs/design-*.md` · `docs/업데이트-기록.md` | 판 번호나 기능 이름으로 grep |
 | AI가 자주 틀리는 것(규격서의 근거) | `docs/ai-mistakes.md` | |

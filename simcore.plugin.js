@@ -1,7 +1,7 @@
 //@name simcore
 //@api 3.0
-//@version 1.76.2
-//@display-name SimCore (시뮬 엔진) v1.76.2 🎬 하루 마감 후 첫 배경 수정
+//@version 1.78.0
+//@display-name SimCore (시뮬 엔진) v1.78.0 📅 요일마다 다른 일 맡기기
 //@arg aux_model_mode string auto=환경 자동 판별(기본, 권장) / aux=직접 호출 강제 / lua=루아 브리지 강제 / off=상태 자동갱신 끄기 · 비워 두면 지난 설정
 //@arg module_assets string off=모듈 에셋 안 읽음(기본, 빠름) / on=활성 모듈의 추가 에셋까지 읽음(이미지가 모듈에 사는 봇용, 느림) · 비워 두면 지난 설정
 //@link https://github.com/yuha-665/simcore-release SimCore 배포처
@@ -2257,6 +2257,7 @@ const FIELDS = {
     { k: 'crew', kind: 'rows', of: 'schedule.crew', label: '사람별 배정', help: '사람마다 담당 하나와 쉬는 날을 골라요. 요일 칸과 같이 못 써요' },
     { k: 'restDays', kind: 'dictNames', label: '쉬는 요일', help: '쉬는 날 변수의 값마다 어느 요일에 쉬는지 적어요', ex: { '2일': ['수', '토'] } },
     { k: 'restWord', kind: 'text', def: '휴식', label: '쉬는 날의 글' },
+    { k: 'dayInfo', kind: 'dict', ref: 'tpl', label: '요일 글', help: '배정 화면 맨 위에 요일마다 한 줄씩 보여 줘요. {변수}를 쓸 수 있어요. 사람별 배정에서만 보여요', ex: { 월: '{menu_mon}' } },
     { k: 'off', kind: 'expr', label: '다 같이 쉬는 날', help: '이 조건이 맞는 날은 정해 둔 요일이 아니어도 모두 쉬어요. 명절에 써요', ex: 'day_kind == "holiday"' },
     { k: 'settleDay', kind: 'weekday', label: '정산날', help: '이날에는 칸을 두지 않아요. 빨리 가기는 여기까지 가요' },
     { k: 'fastForward', kind: 'obj', of: 'schedule.fastForward', label: '빨리 가기' },
@@ -2266,6 +2267,7 @@ const FIELDS = {
     { k: 'label', kind: 'text', need: true, label: '이름' },
     { k: 'job', writer: '일정', kind: 'var', of: ['enum'], need: true, label: '담당 변수' },
     { k: 'rest', writer: '일정', kind: 'var', of: ['enum'], label: '쉬는 날 변수' },
+    { k: 'week', writer: '일정', kind: 'var', of: ['list'], label: '요일별 변수', help: '목록 변수를 적으면 요일마다 다른 일을 맡길 수 있어요. 바꾼 날만 담겨요' },
     { k: 'when', kind: 'expr', label: '있는 조건', help: '아직 안 온 사람은 거짓이에요' },
     { k: 'info', kind: 'tpl', label: '상태 글', ex: '컨디션 {condition}' },
   ] },
@@ -2822,6 +2824,8 @@ const SPEC = {
       '- `time`이 켜진 봇만 됩니다. **사람별 배정 `crew`** 또는 **요일 칸 `days`** 가운데 하나만 쓰세요. 사람이 둘 이상이면 `crew`가 낫습니다.',
       '- `crew[]`의 `job`(담당)과 `rest`(쉬는 날 수)는 각각 enum 변수입니다. 칸마다 다른 변수를 쓰고, `rest`의 값마다 `restDays`에 쉬는 요일을 빠짐없이 적으세요.',
       '- 식에서 `today_<crew의 id>`(그 사람의 오늘 일, 쉬는 날이면 `restWord`)와 `today_job`을 읽습니다. 하루 닫기의 생산 식이 이것을 봅니다.',
+      '- 요일마다 다른 일을 맡기려면 사람마다 빈 `list` 변수를 하나씩 만들어 `crew[].week`에 적으세요. 바꾼 날만 담기고, 나머지는 담당과 쉬는 날을 따릅니다. 식에서 `has(jobs_1, "우유")`는 정산날 다음 날 누가 우유를 맡았는가입니다.',
+      '- `dayInfo`(요일 → 글)는 배정 화면 맨 위에 요일마다 보입니다. 그날 요리나 날씨처럼 배정을 맞출 것을 적으세요.',
       '- 일정 변수를 `updater.allow`에 넣지 마세요 — 패널에서 고르는 값입니다.',
       '- `settleDay`는 정산하는 요일입니다. `fastForward`(빨리 가기)는 하루 닫기 액션과 `settleDay`가 있어야 하고, 그날까지 하루씩 닫으며 갑니다. `days`에는 정산날과 그 전날을 빼고 적으세요.',
       '- `stopWhen`에는 그냥 지나가면 안 되는 위기(먹을 것이 떨어짐)를, `stopLabel`에는 그 까닭을 사람 말로 적으세요. `report`는 날마다 보여 줄 변수 서너 개.',
@@ -3281,6 +3285,7 @@ function validateSchema(schema) {
   if (schema.schedule != null && typeof schema.schedule === 'object' && !Array.isArray(schema.schedule)) {
     allIds.add('today_job');
     if (Array.isArray(schema.schedule.crew)) for (const m of schema.schedule.crew) if (m && typeof m.id === 'string') allIds.add(`today_${m.id}`);   // 사람별 배정 (v1.30.0)
+    if (Array.isArray(schema.schedule.crew)) scheduleMod.workDays(schema.schedule, timeConfig(schema)?.weekdays).forEach((_, i) => allIds.add(`jobs_${i + 1}`));   // 그날 하는 일들 (v1.78.0)
   }
   if (tcfg && calMod.namesDays(schema)) for (const n of calMod.DAY_NAMES) allIds.add(n);   // 한 해의 날 (v1.65.0) — id가 있는 날이 하나라도 있으면
   for (const n of bondMod.exposedNames(schema)) allIds.add(n);   // 관계 단계 (v1.67.0) — bond_<id> · bond_ready · bond_ask
@@ -6542,6 +6547,7 @@ const VN_DEFAULTS = Object.freeze({
 const VN_MOODS = ['pop', 'shake', 'close', 'sink'];   // 표정 효과 — 톡 튀기 · 흔들기 · 다가오기 · 가라앉기 (v1.39.0)
 const VN_POWER = [0.3, 2];                 // 움직임 세기 (vn.fx.power)
 const VN_RANGES = { stagePct: [25, 85], sideW: [18, 50], statusPct: [0, 60], buttonsPct: [0, 30], figPct: [60, 150] };
+const VN_MAX_MOVES = 12;                  // 한 글의 동선 — 하루를 넘긴 글은 저녁부터 이튿날 아침까지 여덟 곳을 다 채우곤 했다 (v1.77.1)
 const STEP_RE = /\{(place|time|weather)\}/g;
 
 const isObj = (x) => x != null && typeof x === 'object' && !Array.isArray(x);
@@ -6771,6 +6777,66 @@ function stateScene(schema, cfg, state, { makeLookup, mapView }) {
   return { place, words: bgWords(cfg, { placeName: place, lookup, weatherValue: read(cfg.bg.weatherVar) }), ...(cfg.fx ? { sky: skyFx(cfg, place, lookup) } : {}), ...(cfg.bgm ? { tune: bgmMod.tuneOf(cfg.bgm, lookup) } : {}) };
 }
 
+// ── 단추가 먼저 옮긴 턴 (v1.77.1) ── [하루 마감] 같은 단추는 답을 쓰기 전에 장소와 시계를 옮긴다. 글은 대개 옮기기 전의 장면에서 시작하니,
+// 전송 단계가 그 앞을 적어 두고(meta.vnFrom) 보조에게 시작 장소를 묻는다. 하루를 넘긴 글은 이튿날 아침이 오기 전까지 전날의 시간과 날씨로 그린다.
+const DAWN = 300, NIGHT = 22 * 60;   // 하루가 바뀌는 때(새벽 5시) · 잠드는 때(밤 10시)
+const dayOf = (e) => Math.floor((e - DAWN) / MIN_PER_DAY) * MIN_PER_DAY + DAWN;
+/** 새벽을 지나며 세 시간 넘게 건너뛰었나 — 자정을 몇 분 넘긴 대화나 낮에 몇 시간 일한 것은 아니다 */
+const sleptOver = (a, b) => typeof a === 'number' && typeof b === 'number' && b - a >= 180 && dayOf(b) > dayOf(a);
+/** 전송 전 → 후 — 장소가 바뀌었거나 하루를 넘겼으면 { place, slept?: 그때 시계 }, 아니면 null */
+function leftBehind(schema, before, after, makeLookup) {
+  const pv = vnConfig(schema) && placeVarOf(schema);
+  if (!pv || after.meta?.ffRan?.days > 0) return null;   // ⏩ 빨리 가기는 도착한 날부터 쓴다
+  const at = (s) => { try { return String(makeLookup(schema, s.vars)(pv) ?? ''); } catch { return ''; } }, place = at(before), slept = sleptOver(before.vars[EPOCH_KEY], after.vars[EPOCH_KEY]);
+  return place && (slept || place !== at(after)) ? { place, ...(slept ? { slept: before.vars[EPOCH_KEY] } : {}) } : null;
+}
+/** 그릴 때 쓰는 같은 것 → { leftAt: 누르기 전 시계, slept: 하루를 넘겼으면 그 시계, skipped: ⏩로 건너뛰었나 } */
+function leftClock(left, sent) {
+  const at = left?.vars[EPOCH_KEY] ?? null, skipped = sent?.meta?.ffRan?.days > 0;
+  return { leftAt: at, skipped, slept: !skipped && sleptOver(at, sent?.vars[EPOCH_KEY]) ? at : null };
+}
+/** 장소와 시계만 바꾼 사본 — 이름을 무대 지시로 풀지 않는다 */
+const stateAt = (schema, state, place, epoch = null) => ({ ...state, vars: { ...state.vars, [placeVarOf(schema)]: place, ...(epoch != null ? { [EPOCH_KEY]: epoch } : {}) } });
+
+/** 동선 줄마다 전날의 시계 { at } — 시각이 아침으로 되돌아간 줄부터 { over }, 시각이 없으면 {} */
+function eveTimes(rows, left) {
+  let t = left, over = false;
+  return rows.map((r) => {
+    if (over) return { over };
+    if (!r?.time) return {};
+    const [h, m] = r.time.split(':').map(Number), at = dayOf(left) + ((h * 60 + m - DAWN + MIN_PER_DAY) % MIN_PER_DAY);
+    if (at >= t - 30) return { at: (t = Math.max(t, at)) };
+    return (over = h < 12) ? { over } : {};
+  });
+}
+
+const DATE_RE = /^[\s#*_>~\[(《【-]*(?:이튿날|다음\s?날|날이\s?(?:밝|새)|(?:\d{1,4}년\s*)?\d{1,2}월\s*\d{1,2}일[^.!?\n]{0,12}(?:아침|새벽|오전)|(?:the\s+)?next\s+(?:day|morning))/i;
+const WAKE_RE = /이튿날|다음\s?날|(?<!내일\s?|다음\s?날\s?)(?:아침|새벽)|동이\s?트|날이\s?(?:밝|새)|눈을\s?(?:떴|뜨)|잠에서\s?깨|morning|woke/i;
+/**
+ * 하루를 넘긴 글에서 이튿날이 시작되는 줄의 자리 — 글이 처음부터 이튿날이면 -1, 모르면 null.
+ * 구분선 바로 뒤의 글이 아침을 말하거나, 문단이 날짜와 아침으로 시작하면 거기다. 둘 다 없으면 동선의 시각이 되돌아가는 사이의 구분선.
+ */
+function dawnLine(text, lines, left) {
+  if (/⟦(?:무대|stage)[ \t]*[:：]/i.test(text)) return null;   // 직접 쓴 무대 지시가 우선이다
+  let pos = 0, fence = null, told = false, turn = null, near = 0, opens = false, strong = null, weak = null;   // opens = 첫 줄이 날짜와 아침이다 — 뒤에 또 나오면 첫 줄은 전날의 날짜였다
+  const turns = [];
+  for (const line of text.split('\n')) {
+    const from = pos, f = FENCE_RE.exec(line);
+    pos += line.length + 1;
+    if (fence || f) { if (!fence) fence = f[1]; else if (f && f[1][0] === fence[0] && f[1].length >= fence.length && line.trim() === f[1]) fence = null; continue; }
+    if (TURN_RE.test(line)) { if (told) { turn = from; near = 3; turns.push(from); } continue; }
+    const said = narration(line).trim();
+    if (!/[가-힣A-Za-z]/.test(line.replace(/<[^<>]*>/g, ''))) continue;
+    if (strong == null && DATE_RE.test(said)) { if (told) strong = near ? turn : from; else opens = true; }
+    else if (weak == null && near && WAKE_RE.test(said.slice(0, 80))) weak = turn;
+    told = true;
+    if (near) near--;
+  }
+  if (strong != null || opens || weak != null) return strong ?? (opens ? -1 : weak);
+  const at = [...(lines || [])].sort((a, b) => a[0] - b[0]), k = eveTimes(at.map((x) => x[1]), left).findIndex((x) => x.over);
+  return k < 0 ? null : turns.filter((x) => x < at[k][0] && (!k || x > at[k - 1][0])).pop() ?? null;
+}
+
 // ── 무대 지시 (v1.38.0) ── 글에 적은 한 줄 `⟦무대: 호수 공원 | 눈 | 22시⟧`부터 무대가 그 장면이 된다. **화면에만 듣는다** — 상태는 안 바꾸고,
 // 모델에게 보낼 때는 뺀다(dropCues). 배경 · 날씨를 진행 없이 구경할 때, 정해 둔 장면을 쓸 때. 모델에게 가르치지 않는다 — 장소는 상태가 정한다.
 const CUE_RE = /^[ \t]*⟦(?:무대|stage)[ \t]*[:：][ \t]*([^⟦⟧\n]*[^⟦⟧\s])[ \t]*⟧[ \t]*$/i;
@@ -6989,7 +7055,7 @@ function balanceHtml(text) {
 // 저장된 인용은 차례대로 한 번씩만 쓴다. 한 줄에 도착지가 여럿이면 그릴 글에서만 줄을 나눈다.
 // 그림 · 퇴장 · 클릭 읽기가 모두 이 글의 같은 위치를 쓴다. 직접 넣은 무대 지시가 우선이다.
 function moveLines(text, moves) {
-  if (!Array.isArray(moves) || !moves.length || moves.length > 8 || /⟦(?:무대|stage)[ \t]*[:：]/i.test(text)) return null;
+  if (!Array.isArray(moves) || !moves.length || moves.length > VN_MAX_MOVES || /⟦(?:무대|stage)[ \t]*[:：]/i.test(text)) return null;
   const lines = new Map(), parts = [];
   let cursor = 0, last = 0;
   for (const row of moves) {
@@ -7018,7 +7084,7 @@ function moveLines(text, moves) {
         last = cut;
       }
     }
-    lines.set(cut + parts.length, row.place);
+    lines.set(cut + parts.length, row);
     cursor = re.lastIndex;
   }
   return { lines, text: parts.length ? [...parts, text.slice(last)].join('\n') : text };
@@ -7068,9 +7134,12 @@ function exitsOf(text, hits, moveEnd, names, { here = [], live = false, max = 2,
  *     동작과 소리는 그 대사에 닿았을 때. 층 하나로 두면 스크롤이 대사에 닿아도 '그림이 바뀐 순간'이 없어 조용히 지나간다.
  *   · 장면이 바뀌는 줄(구분선)에서 내려갈 사람이 있으면 사람만 내려가는 컷({kind:'leave'}, v1.69.0) — 바로 뒤가 그림이면 그 그림과 한 장면. 컷의 out = 그때 내려가는 사람들.
  *   · 실물에 못 맞춘 그림과 상한을 넘은 그림은 컷이 아니다 — 글 속 그림으로 남는다(무대에도 글에도 없는 그림이 안 생기게).
+ *   · slept = 하루를 넘긴 턴의, 단추를 누르기 전 시계 (v1.77.1). 이튿날이 시작되는 자리의 컷에 dawn이 붙는다. 돌려주는 dawn이 -1이면 글이 처음부터 이튿날이다.
  */
-function extractCuts(source, packs, { anchor, assetSet, names, wake, exits = null, sceneMoves = null }) {
+function extractCuts(source, packs, { anchor, assetSet, names, wake, exits = null, sceneMoves = null, slept = null }) {
   const route = moveLines(source, sceneMoves), text = route?.text ?? source, moves = route?.lines;
+  const dawn = slept == null ? null : dawnLine(text, moves, slept), splits = dawn != null && dawn >= 0;
+  if (splits && exits) exits = { ...exits, to: null };   // 배경은 아침이 오는 자리에서 바뀐다
   const byStart = new Map();
   for (const { re, keys, pack } of tagPatterns(packs)) {
     for (const m of text.matchAll(re)) {
@@ -7088,7 +7157,7 @@ function extractCuts(source, packs, { anchor, assetSet, names, wake, exits = nul
     if (cut && cut.name != null) hits.push({ ...h, cut });
   }
   const at = moves ? -1 : findAnchor(text, anchor);
-  if (!moves && !hits.length && at < 0 && !/⟦(?:무대|stage)/i.test(text) && !exits?.here?.length) return { text, cuts: [] };
+  if (!moves && !hits.length && at < 0 && !splits && !/⟦(?:무대|stage)/i.test(text) && !exits?.here?.length) return { text, cuts: [], ...(slept != null ? { dawn } : {}) };
   let moveEnd = -1;
   if (at >= 0) {
     const gap = /\n[ \t]*\n/.exec(text.slice(at));
@@ -7119,7 +7188,7 @@ function extractCuts(source, packs, { anchor, assetSet, names, wake, exits = nul
     const f = FENCE_RE.exec(line);
     const arrived = moves?.has(from);
     if (arrived && (fence || f || depth || SOLID_RE.test(line) || cuts.length >= VN_MAX_CUTS - 2)) {
-      return extractCuts(source, packs, { anchor, assetSet, names, wake, exits });
+      return extractCuts(source, packs, { anchor, assetSet, names, wake, exits, slept });
     }
     if (fence || f) {
       flushCue(); flushTurn();
@@ -7128,12 +7197,16 @@ function extractCuts(source, packs, { anchor, assetSet, names, wake, exits = nul
       else if (f && f[1][0] === fence[0] && f[1].length >= fence.length && line.trim() === f[1]) fence = null;
       if (fence) continue;
     } else {
+      const room = depth === 0 && cuts.length < VN_MAX_CUTS - 2, divider = TURN_RE.test(line);
       if (arrived) {
+        const woke = dawn === from || (turn?.dawn && !turn.out);
+        if (turn && !turn.out && !turn.swap) turn = null;   // 아침의 첫 줄이 곧 도착이면 한 장면이다
         flushTurn();
-        cue = { atPlace: moves.get(from), out: plan?.turns.get(from) };
-      }
+        const row = moves.get(from);
+        cue = { atPlace: row.place, row, ...(woke ? { dawn: true } : {}), out: plan?.turns.get(from) };
+      } else if (dawn === from && !divider && room && !SOLID_RE.test(line)) turn = { ...turn, dawn: true };
       if (cue != null && !line.trim()) continue;
-      const said = depth === 0 && cuts.length < VN_MAX_CUTS - 2 ? CUE_RE.exec(line)?.[1] : null;
+      const said = room ? CUE_RE.exec(line)?.[1] : null;
       if (said) { flushCue(); flushTurn(); cue = cueOf(said, from); continue; }   // 무대 지시 — 다음 줄이 그림이면 그 그림과 한 장면
       const mine = hits.filter((h) => h.start >= from && h.end <= to);
       const boxed = depth > 0 || SOLID_RE.test(line);
@@ -7143,7 +7216,8 @@ function extractCuts(source, packs, { anchor, assetSet, names, wake, exits = nul
       if (turn && line.trim()) {
         if (mine.length && !boxed && !text.slice(from, mine[0].start).trim()) { lead(); mine[0].cut = joined(mine[0].cut, turn); turn = null; } else flushTurn();
       }
-      if (!arrived && depth === 0 && plan && cuts.length < VN_MAX_CUTS - 2 && (plan.turns.has(from) || plan.swap === from)) turn = { ...(plan.turns.has(from) ? { out: plan.turns.get(from) } : {}), ...(plan.swap === from ? { swap: true } : {}) };
+      const gone = plan?.turns.get(from), flip = plan?.swap === from, woke = divider && dawn === from;
+      if (!arrived && depth === 0 && cuts.length < VN_MAX_CUTS - 2 && (gone || flip || woke)) turn = { ...(gone ? { out: gone } : {}), ...(flip ? { swap: true } : {}), ...(woke ? { dawn: true } : {}) };
       for (const m of line.matchAll(BOX_RE)) depth = Math.max(0, depth + (m[1] ? -1 : 1));
       if (!mine.length) push(line);
       else {
@@ -7185,8 +7259,8 @@ function extractCuts(source, packs, { anchor, assetSet, names, wake, exits = nul
     }
   }
   flushCue();
-  if (moves && cuts.length > VN_MAX_CUTS) return extractCuts(source, packs, { anchor, assetSet, names, wake, exits });
-  return { text: out.join('\n'), cuts };
+  if (moves && cuts.length > VN_MAX_CUTS) return extractCuts(source, packs, { anchor, assetSet, names, wake, exits, slept });
+  return { text: out.join('\n'), cuts, ...(slept != null ? { dawn } : {}) };
 }
 
 // ── 무대 모델 ────────────────────────────────────────────────
@@ -7833,21 +7907,19 @@ function smileOf(packs, name, shown, fx, have, picks, n = 0) {
   return null;
 }
 
-/** 단추가 먼저 옮긴 턴. 줄여 쓴 지명은 첫 서술에서 직전 장소를 지목할 때만 출발지로 인정한다. */
-function opensAtDeparture(intro, previous, current, places) {
-  if (!intro || intro.includes(current)) return false;
-  if (intro.includes(previous)) return true;
-  const words = previous.split(/\s+/), names = Object.keys(places);
-  if (words.length < 2 || !names.includes(previous)) return false;
-  // ‘언덕 아래’ · ‘전망대에서’처럼 위치를 나타내는 말만. ‘언덕이 보였다’ · ‘전망대로 가자’는 제외한다.
-  const first = intro.split('\n').find((line) => /[가-힣]/.test(line));
-  if (!first) return false;
-  for (const word of words) {
-    if (!/^[가-힣]{2,}$/.test(word) || names.some((name) => name !== previous && name.includes(word))) continue;
-    const at = new RegExp('(?:^|[^가-힣\\w])' + word + '(?:에(?:서)?|[ \\t]+(?:위|아래|밑|앞|뒤|옆|안|밖)(?:에(?:서)?|으로|로)?)(?=$|[^가-힣\\w])');
-    if (at.test(first)) return true;
-  }
-  return false;
+/** 서술에서 그 장소를 가리키는 첫 자리 — 이름이나, 다른 장소와 겹치지 않는 그 이름의 낱말(‘언덕 전망대’의 전망대). 갈 곳으로 부른 것(숙소로 · 숙소까지)은 빼고, 없으면 -1 */
+function pointsAt(said, name, places) {
+  const words = [name, ...name.split(/\s+/).filter((w) => w !== name && w.length > 1 && !places.some((p) => p !== name && p.includes(w)))];
+  const hits = words.map((w) => said.search(new RegExp('(?<![가-힣\\w])' + escRe(w) + '(?!으로|로|까지|행|[ \\t]*쪽)'))).filter((i) => i >= 0);
+  return hits.length ? Math.min(...hits) : -1;
+}
+/**
+ * 단추가 먼저 옮긴 턴의 첫 장면이 옮긴 곳(here)인가 — 보조가 시작 장소를 안 적은 글에서만 쓴다 (v1.77.1).
+ * 어느 쪽도 안 가리키면 아니다: 실제 채팅에서 단추로 시작한 16턴 가운데 옮긴 곳에서 시작한 글은 없었고, 직전 장소의 이름은 안 적는 때가 많았다.
+ */
+function startsHere(said, left, here, places) {
+  const h = pointsAt(said, here, places), l = pointsAt(said, left, places);
+  return h >= 0 && (l < 0 || h < l);
 }
 
 /**
@@ -7865,24 +7937,47 @@ function renderVnMessage(content, ctx) {
   const left = ctx.left && ctx.startWords && ctx.left.place && ctx.startPlace && ctx.left.place !== ctx.startPlace ? ctx.left : null;
   const prevChars = left && cfg.leave !== false ? [] : (ctx.prevChars || []).map((name) => ({ who: whoIn(name), name }));
   const exits = cast || cfg.leave === false ? null : { here: prevChars.map((p) => p.who), live: !!ctx.more, to: left && !ctx.moveAnchor && !ctx.sceneMoves?.length ? ctx.startPlace : null };
-  const body = extractCuts(balanceHtml(note.text), ctx.packs, { anchor: ctx.moveAnchor, sceneMoves: ctx.placeScene ? ctx.sceneMoves : null, assetSet, names: cfg.names, wake: (c) => !!(act(c) || se(c)), exits });
+  const body = extractCuts(balanceHtml(note.text), ctx.packs, { anchor: ctx.moveAnchor, sceneMoves: ctx.placeScene ? ctx.sceneMoves : null, assetSet, names: cfg.names, wake: (c) => !!(act(c) || se(c)), exits, slept: ctx.left && ctx.placeScene ? ctx.slept ?? null : null });
   body.text = dropCues(body.text);   // 컷이 못 된 지시(줄 가운데 · 상한 뒤)는 글에서 걷는다
   for (const c of body.cuts) if (c.kind === 'img') { if (cfg.fx?.mood) c.act = act(c); if (loud) c.se = se(c); }
   const bgOf = (words) => (words ? pickBg(bgCandidates(cfg.bg.pattern, words, cfg.bg.fallback), assetSet) : null);
   const cues = body.cuts.filter((c) => c.cue), scenes = cues.length && ctx.cueScenes ? ctx.cueScenes(cues.map((c) => c.cue)) : [];
   cues.forEach((c, i) => { if (scenes[i]) c.scene = { bg: bgOf(scenes[i].words), place: scenes[i].place, sky: scenes[i].sky, tune: scenes[i].tune }; });
   // AI가 보낸 이름은 무대 지시문으로 해석하지 않는다. 장소만 바꾼 사본을 조회하고 마지막 컷은 실제 정산 상태를 쓴다.
-  const arrivals = body.cuts.filter((c) => c.atPlace);
-  arrivals.forEach((c, i) => {
-    const sc = i === arrivals.length - 1 ? { words: ctx.endWords, place: ctx.endPlace, sky: ctx.endSky, tune: ctx.endTune } : ctx.placeScene(c.atPlace);
-    c.scene = { bg: bgOf(sc.words), place: sc.place, sky: sc.sky, tune: sc.tune };
-  });
+  const here = { words: ctx.startWords, place: ctx.startPlace, sky: ctx.startSky, tune: ctx.startTune }, done = { words: ctx.endWords, place: ctx.endPlace, sky: ctx.endSky, tune: ctx.endTune };
+  const setScene = (c, sc) => { c.scene = { bg: bgOf(sc.words), place: sc.place, sky: sc.sky, tune: sc.tune }; };
+  const stops = body.cuts.filter((c) => c.atPlace), splits = body.cuts.some((c) => c.dawn);
+  // 하루를 넘긴 글 (v1.77.1) — 아침이 오기 전의 장면은 전날의 시계와 하늘로. 아침이 어디인지 글로도 시각으로도 모르면 나누지 않는다
+  const clock = ctx.slept != null && ctx.left && body.dawn !== -1 ? eveTimes(stops.map((c) => c.row), ctx.slept) : [];
+  const eve = splits || clock.some((x) => x.at || x.over);
+  {
+    let night = eve, t = ctx.slept;
+    const steps = body.cuts.filter((c) => c.atPlace || c.dawn || (c.kind === 'move' && !c.cue)), ends = (i) => { const next = steps[i + 1]; return !next || next.dawn || (!splits && clock[stops.indexOf(next)]?.over); };
+    steps.forEach((c, i) => {
+      const k = stops.indexOf(c), place = c.atPlace || (c.kind === 'move' && !c.dawn ? ctx.endPlace : null);
+      if (c.dawn || (!splits && clock[k]?.over)) night = false;
+      if (!place) setScene(c, stops.some((x) => body.cuts.indexOf(x) > body.cuts.indexOf(c)) || ctx.endPlace !== ctx.startPlace ? here : done);
+      else if (night) {
+        // 적힌 시각이 없으면 앞 장면의 시각 그대로, 단추가 데려다 놓은 곳에서 밤이 끝나면 잠자리에 든 때다
+        t = Math.max(t, clock[k]?.at ?? (ends(i) && place === ctx.startPlace ? dayOf(ctx.slept) + NIGHT - DAWN : t));
+        setScene(c, ctx.placeScene(place, t));
+      } else if (c.atPlace) setScene(c, k === stops.length - 1 ? done : ctx.placeScene(place));
+    });
+  }
   const swap = body.cuts.find((c) => c.swap);
-  // [같이 일하기]처럼 버튼이 먼저 옮긴 턴. 첫 도착 전 서술이 출발지를 가리키면 거기서 시작한다.
-  const intro = left && arrivals.length ? narration(note.text.slice(0, Math.max(0, findAnchor(note.text, ctx.sceneMoves[0].anchor)))) : '';
-  const fromLeft = left && opensAtDeparture(intro, left.place, ctx.startPlace, cfg.bg.places);
-  const first = swap || fromLeft ? left : { words: ctx.startWords, place: ctx.startPlace, sky: ctx.startSky, tune: ctx.startTune };
-  if (swap && !swap.scene) swap.scene = { bg: bgOf(ctx.startWords), place: ctx.startPlace, sky: ctx.startSky, tune: ctx.startTune };
+  const first = swap ? left : openingOf();
+  if (swap && !swap.scene) setScene(swap, here);
+  /** 첫 장면 — 단추가 먼저 옮긴 턴은 보조가 적은 시작 장소, 없으면 첫 도착 전 서술로 가린다. 그 뒤로 장면이 안 바뀌는 글은 옮긴 곳 그대로 둔다 */
+  function openingOf() {
+    const typing = !!ctx.more && ctx.slept != null;   // 쓰는 중 — 아침이 아직 안 왔을 뿐이다
+    if (!ctx.left || !ctx.placeScene || body.dawn === -1 || !(stops.length || splits || typing || (ctx.sceneStart && body.cuts.some((c) => c.kind === 'move')))) return here;
+    const before = (place) => (place === ctx.left.place ? ctx.left : ctx.placeScene(place, ctx.leftAt ?? null));
+    if (ctx.sceneStart) return ctx.sceneStart === ctx.startPlace && !eve ? here : before(ctx.sceneStart);
+    if (!left) return eve || typing ? ctx.left : here;
+    const said = narration(stops.length ? note.text.slice(0, Math.max(0, findAnchor(note.text, ctx.sceneMoves[0].anchor))) : note.text.split('\n').find((l) => /[가-힣A-Za-z]/.test(narration(l))) || '');
+    if (ctx.skipped ? pointsAt(said, left.place, Object.keys(cfg.bg.places)) < 0 : startsHere(said, left.place, ctx.startPlace, Object.keys(cfg.bg.places))) return eve ? before(ctx.startPlace) : here;
+    return left;
+  }
   const layers = stageLayers(body.cuts, {
     n, picks, startBg: bgOf(first.words), endBg: bgOf(ctx.endWords),
     startPlace: first.words ? first.place ?? '' : null, endPlace: ctx.endPlace, startSky: first.sky, endSky: ctx.endSky, startTune: first.tune, endTune: ctx.endTune, prevChars, named: !!ctx.ties,
@@ -7951,7 +8046,7 @@ function renderVnMessage(content, ctx) {
 
 module.exports = {
   askHtml: (...a) => require('./render').askHtml(...a), VN_LEVELS, dropCues, cueState, VN_DEFAULTS, VN_RANGES, VN_POWER, VN_SKIES, VN_MOODS, moodOf, soundOf, soundFile, skyFx, VN_MAX_CUTS, VN_HOLD_PX, VN_LAYOUTS,
-  placeBgName, vnConfig, placeVarOf, validateVn, bgWords, stateScene, bgCandidates, pickBg,
+  VN_MAX_MOVES, leftBehind, leftClock, stateAt, placeBgName, vnConfig, placeVarOf, validateVn, bgWords, stateScene, bgCandidates, pickBg,
   tagPatterns, routeTag, balanceHtml, extractCuts, seedOf, vnPick, stageLayers,
   vnCss, vnStyles, vnPinStyle, renderVnMessage, wrapPages, splitNotes, VN_READS, VN_TYPE_STEP,
 };
@@ -9380,6 +9475,7 @@ function scheduleConfig(schema) {
     restDays: isObj(s.restDays) ? s.restDays : {},
     restWord: str(s.restWord, '휴식'),
     off: str(s.off, null),   // 이 식이 참인 날은 다 같이 쉰다 — 명절 (v1.65.0). 정산날은 그대로
+    dayInfo: isObj(s.dayInfo) ? { ...s.dayInfo } : {},   // 배정 화면 맨 위의 요일 글 — 그날 요리 · 명절 (v1.78.0)
     ff,
   };
 }
@@ -9485,7 +9581,17 @@ function validateCrew(s, { wd, varsById, allowIds, exprIds, err, warn, checkExpr
       else if (d === s.settleDay) err(p, `정산날(${d})은 원래 쉬는 날이라 넣지 않아요`);
     }
   }
-  const word = str(s.restWord, '휴식');
+  if (s.dayInfo !== undefined) {
+    if (!isObj(s.dayInfo)) err('$.schedule.dayInfo', '요일 글은 { "월": "글" } 꼴이어야 해요');
+    else for (const [d, text] of Object.entries(s.dayInfo)) {
+      const p = `$.schedule.dayInfo.${d}`;
+      if (!wd.has(d)) err(p, `'${d}'는 요일 이름이 아니에요`);
+      else if (d === s.settleDay) warn(p, `정산날(${d})은 배정 화면에 안 나와요`);
+      if (typeof text !== 'string') err(p, '요일 글은 글이어야 해요');
+      else for (const x of text.matchAll(/\{([^{}]+)\}/g)) checkExpr(x[1], p, exprIds, err, { allowRand: false });
+    }
+  }
+  const word = str(s.restWord, '휴식'), workdays = [...wd].filter((d) => d !== s.settleDay).length;
   const ids = new Set(), used = new Map();
   s.crew.forEach((m, i) => {
     const p = `${C}[${i}]`;
@@ -9506,6 +9612,17 @@ function validateCrew(s, { wd, varsById, allowIds, exprIds, err, warn, checkExpr
       if (key === 'rest') for (const x of v.enum || []) if (!Object.prototype.hasOwnProperty.call(rd, x)) err(`${p}.rest`, `쉬는 날 값 '${x}'의 요일이 restDays에 없어요`);
       if (key === 'job' && (v.enum || []).includes(word)) warn(`${p}.job`, `담당 값 '${word}'이 쉬는 날 글(restWord)과 같아요 — 둘을 못 가린다`);
     }
+    if (m.week !== undefined) {   // 요일마다 바꾼 일 (v1.78.0)
+      const v = varsById?.[m.week];
+      if (!v) err(`${p}.week`, `없는 변수 '${m.week}'`);
+      else if (v.type !== 'list') err(`${p}.week`, `'${m.week}'는 list 변수여야 해요 — "수:꿀"처럼 바꾼 날만 담긴다`);
+      else {
+        if (used.has(m.week)) err(`${p}.week`, `'${m.week}'를 ${used.get(m.week)}에서도 썼어요 — 칸마다 다른 변수`);
+        used.set(m.week, `${m.label || m.id}`);
+        if (v.maxItems != null && v.maxItems < workdays) warn(`${p}.week`, `'${m.week}'의 maxItems(${v.maxItems})가 일하는 요일 수(${workdays})보다 작아요 — 넘친 날이 사라진다`);
+        if (allowIds && allowIds.has(m.week)) warn(`${p}.week`, `'${m.week}'를 보조가 고칠 수 있어요(updater.allow) — 배정은 패널에서 정하는 것`);
+      }
+    }
     if (m.when != null) checkExpr(m.when, `${p}.when`, exprIds, err, { allowRand: false });
     if (m.info != null) {
       if (typeof m.info !== 'string') err(`${p}.info`, '상태 글(info)은 글이어야 해요');
@@ -9515,9 +9632,17 @@ function validateCrew(s, { wd, varsById, allowIds, exprIds, err, warn, checkExpr
   });
 }
 
-/** 한 사람의 오늘 일 — 정산날이면 '', 쉬는 요일이면 쉬는 날 글. 있는 사람인지(when)는 부르는 쪽(엔진)이 본다 */
-function crewJob(cfg, m, vars, weekdayName) {
+/** 요일마다 바꾼 일 (v1.78.0) — "수:꿀"들이 담긴 목록을 { 수: '꿀' }로. 안 적은 날은 담당과 쉬는 날을 따른다 */
+function weekPlan(m, vars) {
+  const list = m?.week ? vars?.[m.week] : null;
+  return Object.fromEntries((Array.isArray(list) ? list : []).map((x) => { const s = String(x), i = s.indexOf(':'); return i > 0 ? [s.slice(0, i), s.slice(i + 1)] : null; }).filter(Boolean));
+}
+
+/** 한 사람이 그 요일에 하는 일 — 정산날이면 '', 쉬는 요일이면 쉬는 날 글. jobs = 지금 있는 일들(판이 바뀌어 없어진 일은 못 본 척). 있는 사람인지(when)는 부르는 쪽(엔진)이 본다 */
+function crewJob(cfg, m, vars, weekdayName, jobs = null) {
   if (!cfg || !m || weekdayName == null || weekdayName === cfg.settleDay) return '';
+  const own = weekPlan(m, vars)[weekdayName];
+  if (own && (own === cfg.restWord || !jobs || jobs.includes(own))) return own;
   const off = cfg.restDays[String(vars?.[m.rest])];
   if (Array.isArray(off) && off.includes(weekdayName)) return cfg.restWord;
   const v = vars?.[m.job];
@@ -9527,10 +9652,24 @@ function crewJob(cfg, m, vars, weekdayName) {
 /** 이은 글 — "아즈키 우유 · 카나타 휴식". 일이 없는 사람은 뺀다 */
 function crewLine(list) { return list.filter((x) => x.job).map((x) => `${x.label} ${x.job}`).join(' · '); }
 
-/** 배정 고르기 — 바뀔 변수만. 편성표와 달리 같은 일을 여럿이 맡을 수 있다 (남의 칸을 안 비운다) */
-function applyCrewPick(cfg, varsById, vars, id, kind, value) {
+/** 일하는 요일 — 정산날 다음 날부터. jobs_1 · jobs_2 …의 차례이기도 하다 */
+function workDays(cfg, weekdays) {
+  return [...(weekdays || [])].filter((d) => d !== cfg?.settleDay).sort((a, b) => weekPos(weekdays, cfg?.settleDay, a) - weekPos(weekdays, cfg?.settleDay, b));
+}
+
+/** 배정 고르기 — 바뀔 변수만. 편성표와 달리 같은 일을 여럿이 맡을 수 있다 (남의 칸을 안 비운다). kind 'day' = 그 요일만(value가 없으면 담당대로), 'clear' = 요일마다 바꾼 것을 모두 지운다 */
+function applyCrewPick(cfg, varsById, vars, id, kind, value, day = null, weekdays = null) {
   const m = (cfg?.crew || []).find((x) => x.id === id);
   if (!m) return { error: '배정할 사람이 없어요' };
+  if (kind === 'day' || kind === 'clear') {
+    if (!m.week || varsById?.[m.week]?.type !== 'list') return { error: '요일마다 정할 수 있는 사람이 아니에요' };
+    if (kind === 'clear') return { changes: { [m.week]: [] } };
+    if (!day || day === cfg.settleDay || (weekdays && !weekdays.includes(day))) return { error: `${day}은 정할 수 있는 요일이 아니에요` };
+    if (value != null && value !== cfg.restWord && !(varsById?.[m.job]?.enum || []).includes(value)) return { error: `'${value}'는 고를 수 없어요` };
+    const plan = weekPlan(m, vars);
+    if (value == null) delete plan[day]; else plan[day] = value;
+    return { changes: { [m.week]: Object.entries(plan).map(([d, x]) => `${d}:${x}`) } };
+  }
   const vid = kind === 'job' || kind === 'rest' ? m[kind] : null;
   const v = vid ? varsById?.[vid] : null;
   if (!v || v.type !== 'enum' || !Array.isArray(v.enum)) return { error: '고를 수 있는 칸이 아니에요' };
@@ -9651,7 +9790,7 @@ function scheduleButtonSpec(schema) {
 
 module.exports = {
   SCHEDULE_DEFAULTS, FF_DEFAULTS, FF_MAX_DAYS,
-  scheduleConfig, validateSchedule, todayJob, crewJob, crewLine, applyCrewPick, weekPos, isPastDay, canFastForward,
+  scheduleConfig, validateSchedule, todayJob, weekPlan, crewJob, crewLine, workDays, applyCrewPick, weekPos, isPastDay, canFastForward,
   applySchedulePick, panelModel, dayLine, headLine, stopLine, pauseGuideLine, scheduleButtonSpec,
 };
 
@@ -19113,9 +19252,121 @@ function picksFromPiece(data, char) {
 
 module.exports = {
   hash53, unitHash, sameUnit, loreUnits, regexUnits, schemaUnits, pairUnits, fingerprintOf,
-  pieceShapeError, schemaFileHint, planPiece, summaryText, applyPlanToChar, LINE_LABELS, LINE_ORDER, planSig, validBundleId, mapBgNames,
+  pieceShapeError, schemaFileHint, planPiece, summaryText, applyPlanToChar, LINE_LABELS, LINE_ORDER, planSig, validBundleId, hasBadKey, mapBgNames,
   newBundleId, stripKeep, pickables, buildPiece, picksFromPiece, prunePicks, pickSigs, relocatePicks, PICK_LISTS, TAB_COVERS,
 };
+
+});
+
+SimCore.define("github", function (require, module, exports) {
+'use strict';
+// 공개 GitHub 전체 번들. URL은 직접 고르며 카드를 여는 것만으로는 요청하지 않는다.
+const B = require('./bundle');
+const { BASE_COMMENT } = require('./profile');
+const MAX = 16 * 1024 * 1024;
+const isObj = x => x && typeof x === 'object' && !Array.isArray(x);
+const revOK = rev => Number.isSafeInteger(rev) && rev > 0;
+const invalid = () => { throw new Error('공개 GitHub의 .json 파일 주소를 넣어 주세요. 보기(blob) 또는 Raw 주소만 받고 로그인 정보·쿼리·#은 받지 않아요.'); };
+
+// URL을 파싱하기 전에 루트 탈출·인증 정보·포트 등을 거부한다. 요청할 호스트는 고정한다.
+function rawUrl(input) {
+  const raw = typeof input === 'string' ? input.trim() : '';
+  const m = /^https:\/\/(github\.com|raw\.githubusercontent\.com)\/([^?#\\\x00-\x1f]+)$/i.exec(raw);
+  if (!m || raw.length > 2048) invalid();
+  const parts = m[2].split('/').map(part => {
+    let s;
+    try { s = decodeURIComponent(part); } catch { invalid(); }
+    if (!s || s === '.' || s === '..' || /[%/\\?#\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]/.test(s)) invalid();
+    return s;
+  });
+  if (m[1].toLowerCase() === 'github.com' && parts.splice(2, 1)[0] !== 'blob') invalid();
+  if (parts.length < 4 || !/^[a-z\d-]+$/i.test(parts[0]) || !/^[\w.-]+$/.test(parts[1]) || !/\.json$/i.test(parts[parts.length - 1])) invalid();
+  const url = 'https://raw.githubusercontent.com/' + parts.map(encodeURIComponent).join('/');
+  if (url.length > 2048) invalid();
+  return url;
+}
+
+async function fetchBundle(api, input, timeoutMs = 25000) {
+  const url = rawUrl(input);
+  if (typeof api.nativeFetch !== 'function') throw new Error('이 환경에서는 외부 파일을 받을 수 없어요. 파일을 직접 받아 [번들 넣기]를 써 주세요.');
+  const large = '번들이 16MB를 넘어요. 파일을 직접 받아 [번들 넣기]를 써 주세요.';
+  async function read() {
+    const r = await api.nativeFetch(url, { method: 'GET', headers: {}, redirect: 'error', credentials: 'omit', cache: 'no-store', requestTimeoutMs: timeoutMs, logFetch: false });
+    if (!r.ok) throw new Error('GitHub 응답 ' + r.status + ' — 공개 저장소와 파일 주소를 확인해 주세요.');
+    if (r.redirected || (r.url && r.url !== url)) throw new Error('요청과 다른 주소로 이동해 중단했어요.');
+    if (Number(r.headers?.get?.('content-length')) > MAX) throw new Error(large);
+    const body = await r.text();
+    if (body.length > MAX || new TextEncoder().encode(body).length > MAX) throw new Error(large);
+    try { return JSON.parse(body.replace(/^\ufeff/, '')); }
+    catch { throw new Error('응답이 JSON 파일이 아니에요. GitHub에 올린 전체 번들을 확인해 주세요.'); }
+  }
+  let timer;
+  try {
+    return await Promise.race([read(), new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error('GitHub 응답이 늦어요. 잠시 뒤 다시 확인해 주세요.')), timeoutMs);
+    })]);
+  } finally { clearTimeout(timer); }
+}
+
+function sourceOf(s) {
+  const cfg = s?.meta?.bundleUpdate;
+  if (cfg == null) return null;
+  if (!B.validBundleId(cfg.id) || !revOK(cfg.rev)) throw new Error('봇에 기록된 업데이트 정보가 올바르지 않아요.');
+  return { url: rawUrl(cfg.url), id: cfg.id, rev: cfg.rev };
+}
+
+function baseOf(lore) {
+  const entries = Array.isArray(lore) && lore.filter(x => x?.comment === BASE_COMMENT);
+  if (!entries || entries.length !== 1) throw new Error('카드와 전체 번들에 ⚙simcore가 하나씩 있어야 해요.');
+  const entry = entries[0];
+  let schema;
+  try { schema = JSON.parse(entry.content); } catch { throw new Error('⚙simcore JSON을 읽을 수 없어요.'); }
+  if (!isObj(schema) || !isObj(schema.meta) || typeof schema.meta.name !== 'string' || !schema.meta.name.trim()) throw new Error('스키마에 봇 이름이 필요해요.');
+  return { schema, entry };
+}
+
+// 설치 출처와 받은 판을 같은 로어북에 적으면 카드 이동과 교체 되돌리기도 함께 따라간다.
+// 제작자는 내보내는 사본에만 붙인다. 원격 파일이 이후 요청 주소를 다른 곳으로 돌릴 수 없다.
+function stamp(data, url, base) {
+  const { schema, entry } = base;
+  schema.meta.bundleUpdate = { url, id: data.id, rev: data.rev };
+  const next = { ...entry, content: JSON.stringify(schema) };
+  return { ...data, lorebook: data.lorebook.map(x => x === entry ? next : x) };
+}
+
+function forExport(data, input, note, validateSchema) {
+  const base = baseOf(data.lorebook);
+  if (!validateSchema(base.schema).ok || !B.validBundleId(data.id) || !revOK(data.rev)) throw new Error('검증된 스키마와 유효한 번들 ID·버전이 필요해요.');
+  const out = stamp(data, rawUrl(input), base);
+  if (note?.trim()) out.note = note.trim().slice(0, 1000);
+  if (new TextEncoder().encode(JSON.stringify(out, null, 2)).length > MAX) throw new Error('GitHub용 번들은 16MB까지 지원해요. 파일 배포는 [번들 내보내기]를 써 주세요.');
+  return out;
+}
+
+function prepare(char, data, input, validateSchema, previous = null) {
+  const url = rawUrl(input);
+  if (!isObj(data) || data.simcoreBundle !== 1 || !B.validBundleId(data.id) || !revOK(data.rev))
+    throw new Error('ID와 버전이 있는 심코어 전체 번들만 지원해요. 조각은 [번들 넣기]를 써 주세요.');
+  if (B.hasBadKey(data) || !Array.isArray(data.lorebook) || data.lorebook.some(x => !isObj(x) || (x.content != null && typeof x.content !== 'string')))
+    throw new Error('로어북이나 번들 형식이 잘못됐어요.');
+  for (const key of ['regex', 'regexAdd']) {
+    if (Object.hasOwn(data, key) && (!Array.isArray(data[key]) || data[key].some(x => !isObj(x)))) throw new Error('정규식 목록이 잘못됐어요.');
+  }
+  const current = baseOf(char.globalLore).schema, incoming = baseOf(data.lorebook);
+  const source = sourceOf(current), remote = sourceOf(incoming.schema);
+  if (source && (source.id !== data.id || source.url !== url)) throw new Error('연결한 번들 ID나 주소와 달라요. 배포처가 바뀌었다면 새 파일을 확인하고 [번들 넣기]로 교체하세요.');
+  if (!source && current.meta.name.trim() !== incoming.schema.meta.name.trim()) throw new Error('처음 연결할 때는 현재 봇과 번들의 스키마 이름이 같아야 해요.');
+  // 같은 제목의 배포판과 개인판이 서로 다른 인원 구성으로 배포되기도 한다.
+  const oldCrew = current.schedule?.crew?.length || 0, newCrew = incoming.schema.schedule?.crew?.length || 0;
+  if (!source && oldCrew !== newCrew) throw new Error('현재 봇(' + oldCrew + '명)과 번들(' + newCrew + '명)의 인원이 달라요. 같은 판인지 확인하고, 인원 변경이 맞다면 첫 설치는 [번들 넣기]를 써 주세요.');
+  if (remote && (remote.url !== url || remote.id !== data.id || remote.rev !== data.rev)) throw new Error('번들에 적힌 주소·ID·버전이 요청한 파일과 달라요.');
+  if (B.hasBadKey(incoming.schema) || !validateSchema(incoming.schema).ok) throw new Error('동봉한 ⚙simcore 스키마 검증에 실패했어요. 심코어 버전도 확인해 주세요.');
+  const prev = source?.rev ?? (previous?.format === 1 && previous.id === data.id && revOK(previous.rev) ? previous.rev : 0);
+  const status = data.rev === prev ? 'current' : data.rev < prev ? 'older' : 'new';
+  return { status, prev, oldCrew, newCrew, name: incoming.schema.meta.name, data: stamp(data, url, incoming) };
+}
+
+module.exports = { rawUrl, fetchBundle, sourceOf, baseOf, forExport, prepare };
 
 });
 
@@ -19664,9 +19915,10 @@ function makeLookup(schema, vars) {
     if (dayMemo === undefined || dayEpoch !== vars[EPOCH_KEY]) { dayBusy = true; dayEpoch = vars[EPOCH_KEY]; try { dayMemo = calendarMod.dayValues(schema, vars, lookup); } finally { dayBusy = false; } }
     return dayMemo?.[name];
   };
+  const jobsOf = (m) => (schema.vars || []).find((v) => v.id === m.job)?.enum || null;
   const crewToday = (m) => {
     if (m.when && !truthy(evaluate(m.when, lookup, null))) return '';
-    const job = scheduleMod.crewJob(crewCfg(), m, vars, tcfg ? weekdayOf(tcfg, vars[EPOCH_KEY]) : null);
+    const job = scheduleMod.crewJob(crewCfg(), m, vars, tcfg ? weekdayOf(tcfg, vars[EPOCH_KEY]) : null, jobsOf(m));
     return job && crewCfg().off && truthy(evaluate(crewCfg().off, lookup, null)) ? crewCfg().restWord : job;   // 명절 (v1.65.0)
   };
   const lookup = (name) => {
@@ -19709,6 +19961,11 @@ function makeLookup(schema, vars) {
     if (typeof name === 'string' && name.startsWith('today_') && schema.schedule && !derivedOf(name)) {
       const m = crewCfg()?.crew.find((x) => `today_${x.id}` === name);
       if (m) return crewToday(m);
+    }
+    // 그날 하는 일들 (v1.78.0) — jobs_1 = 정산날 다음 날. 있는 사람의 일을 겹치지 않게, 쉬는 것은 뺀다
+    if (typeof name === 'string' && name.startsWith('jobs_') && tcfg && crewCfg() && !derivedOf(name)) {
+      const day = scheduleMod.workDays(crewCfg(), tcfg.weekdays)[Number(name.slice(5)) - 1];
+      if (day) return memo[name] ??= [...new Set(crewCfg().crew.filter((m) => !m.when || truthy(evaluate(m.when, lookup, null))).map((m) => scheduleMod.crewJob(crewCfg(), m, vars, day, jobsOf(m))))].filter((x) => x && x !== crewCfg().restWord);
     }
     if (schema.calendar && calendarMod.DAY_NAMES.includes(name) && !derivedOf(name)) { const v = dayVal(name); if (v !== undefined) return v; }
     if (schema.bonds && typeof name === 'string' && name.startsWith('bond_') && !derivedOf(name)) { const v = bondMod.lookName(schema, vars, lookup, name); if (v !== undefined) return v; }   // 관계 단계 (v1.67.0)
@@ -20822,6 +21079,10 @@ function sendPhase(schema, prevState, { rng, userText = '', seenSheets = null } 
       ? rt(ps.offstageGuide) : DEFAULT_OFFSTAGE);
   }
 
+  // VN 무대 — 단추가 답보다 먼저 장소나 날을 옮겼으면 그 앞을 적어 둔다 (v1.77.1)
+  delete state.meta.vnFrom;
+  { const left = vnMod.leftBehind(schema, prevState, state, makeLookup); if (left) state.meta.vnFrom = left; }
+
   // 전송 단계에서 일어난 것(무장 액션 효과·시간 소비)도 "이미 반영됨"에 이어 붙인다 —
   // 이번 턴 보조 호출은 이 뒤에 오므로, 보조가 그걸 자기 몫으로 또 세면 안 된다.
   // ⏩ 빨리 가기가 닫은 날은 날마다 한 줄로, 상한 밖에 전부 (정산 사이의 날이 하나라도 빠지면 보조가 그날 몫을 또 센다)
@@ -21017,9 +21278,9 @@ function parseSetupResponse(text) {
 
 /** 보조 모델 델타만 적용 (캡·검증) — outputPhase 내부와 지연 소급 적용에서 공용 */
 /** changes 안에 넣어 온 move_at을 끌어올린다 — VN 봇이고 그 이름의 변수가 없을 때만 (liftClock과 같은 관대함) */
-function liftMove(schema, changes, moveAt, sceneMoves) {
-  const v = changes?.move_at, rows = changes?.scene_moves;
-  if ((v === undefined && rows === undefined) || !vnMod.vnConfig(schema)) return { changes, moveAt, sceneMoves };
+function liftMove(schema, changes, moveAt, sceneMoves, sceneStart) {
+  const v = changes?.move_at, rows = changes?.scene_moves, open = changes?.scene_start;
+  if ((v === undefined && rows === undefined && open === undefined) || !vnMod.vnConfig(schema)) return { changes, moveAt, sceneMoves, sceneStart };
   const rest = { ...changes };
   if (v !== undefined && !(schema.vars || []).some((x) => x.id === 'move_at')) {
     delete rest.move_at;
@@ -21029,41 +21290,54 @@ function liftMove(schema, changes, moveAt, sceneMoves) {
     delete rest.scene_moves;
     if (Array.isArray(rows)) sceneMoves ??= rows;
   }
-  return { changes: rest, moveAt, sceneMoves };
+  if (open !== undefined && !(schema.vars || []).some((x) => x.id === 'scene_start')) {
+    delete rest.scene_start;
+    sceneStart ??= placeText(open);
+  }
+  return { changes: rest, moveAt, sceneMoves, sceneStart };
+}
+/** 보조가 적은 장소 이름 — 글자 그대로거나 {"place": "이름"} (v1.77.1) */
+function placeText(x) {
+  const s = x && typeof x === 'object' ? x.place : x;
+  return typeof s === 'string' && s.trim() ? s.trim().slice(0, 100) : null;
 }
 
 // 동선은 표시용이다. 최종 장소는 기존 changes 검증을 거친 상태만 믿는다.
 // 왕복은 장소 델타가 비어도 된다. 이동 하나가 깨지면 엉뚱한 곳에 멈추지 않도록 종전의 단일 이동으로 돌아간다.
-function vnMoveOf(schema, before, after, moveAt, sceneMoves) {
-  const pv = vnMod.placeVarOf(schema);
-  if (!pv || (!moveAt && !sceneMoves)) return null;
+// 단추가 먼저 옮긴 턴(meta.vnFrom)은 보조가 적은 시작 장소(sceneStart)에서 출발한다 (v1.77.1).
+function vnMoveOf(schema, before, after, moveAt, sceneMoves, sceneStart) {
+  const pv = vnMod.placeVarOf(schema), left = before.meta.vnFrom || null;
+  if (!pv || (!moveAt && !sceneMoves && !(left && sceneStart))) return null;
   const at = (s) => String(makeLookup(schema, s.vars)(pv) ?? '');
-  const from = at(before), to = at(after);
-  const single = from !== to && moveAt ? { anchor: moveAt } : null;
-  if (!Array.isArray(sceneMoves) || !sceneMoves.length || sceneMoves.length > 8 || !after.meta.auxOpen?.includes(pv)) return single;
+  const sent = at(before), to = at(after);
   const allow = schema.updater?.allow?.find((a) => a.id === pv);
   const def = schema.vars.find((v) => v.id === pv);
   const bg = vnMod.vnConfig(schema).bg;
-  if (!allow || !def || !bg.pattern.includes('{place}')) return single;
+  const asked = !!allow && !!def && bg.pattern.includes('{place}') && !!after.meta.auxOpen?.includes(pv);
+  const known = (place) => (def.type === 'enum' ? def.enum.includes(place) : Object.prototype.hasOwnProperty.call(bg.places, place));
+  const open = (place) => place === sent || place === left?.place || valueOpen(schema, before, allow, place);
+  const start = asked && left && sceneStart && known(sceneStart) && open(sceneStart) ? sceneStart : null, from = start ?? left?.place ?? sent;
+  const single = (start ?? sent) !== to && moveAt ? { ...(start ? { start } : {}), anchor: moveAt } : start ? { start } : null;
+  if (!asked || !Array.isArray(sceneMoves) || !sceneMoves.length || sceneMoves.length > vnMod.VN_MAX_MOVES) return single;
   const moves = [];
   for (const row of sceneMoves) {
     const place = typeof row?.place === 'string' ? row.place.trim() : '';
     const anchor = typeof row?.anchor === 'string' ? row.anchor.trim() : '';
     if (!place || place.length > 100 || anchor.length < 4 || anchor.length > 80) return single;
-    const known = def.type === 'enum' ? def.enum.includes(place) : Object.prototype.hasOwnProperty.call(bg.places, place);
-    if (!known || (place !== from && !valueOpen(schema, before, allow, place))) return single;
-    if (place !== (moves[moves.length - 1]?.place ?? from)) moves.push({ place, anchor });
+    if (!known(place) || !open(place)) return single;
+    const clock = left?.slept != null && typeof row.time === 'string' ? /^\s*([01]?\d|2[0-3]):([0-5]\d)\s*$/.exec(row.time) : null;
+    if (place !== (moves[moves.length - 1]?.place ?? from)) moves.push({ place, anchor, ...(clock ? { time: `${clock[1].padStart(2, '0')}:${clock[2]}` } : {}) });
   }
   if (!moves.length || moves[moves.length - 1].place !== to) return single;
   return { ...single, moves };
 }
 
-function applyChangesToState(schema, prevState, changes, reasons, seenText = null, suggest = null, conflicts = null, detected = null, { clock = null, dayPassed = false, moveAt = null, sceneMoves = null } = {}) {
+function applyChangesToState(schema, prevState, changes, reasons, seenText = null, suggest = null, conflicts = null, detected = null, { clock = null, dayPassed = false, moveAt = null, sceneMoves = null, sceneStart = null } = {}) {
   const state = reconcileState(schema, clone(prevState));
   delete state.meta.auxMiss;   // 늦게라도 받았다 (v1.58.0)
   const changeLog = [];
   const openIds = Array.isArray(prevState?.meta?.auxOpen) ? new Set(prevState.meta.auxOpen) : null; // 프롬프트가 연 집합 (v1.14.6)
-  ({ changes, moveAt, sceneMoves } = liftMove(schema, changes, moveAt, sceneMoves));
+  ({ changes, moveAt, sceneMoves, sceneStart } = liftMove(schema, changes, moveAt, sceneMoves, sceneStart));
   ({ changes, clock } = liftClock(schema, changes, clock));
   // 그 턴의 시간 규칙은 이미 돌았다 (v1.59.0): 고정표가 정한 턴이면 보조의 분을 버리고, 사건이 굳혀 둔 몫(쓰러져 여덟 시간)이 있으면 시각 보고가
   // 그것을 덮지 않게 비킨다 — 처음부터 온 답과 같은 결과가 되도록
@@ -21091,7 +21365,7 @@ function applyChangesToState(schema, prevState, changes, reasons, seenText = nul
     const det = sanitizeDetected(schema, detected);
     if (det.length) state.meta.wordUnlock = { ...(state.meta.wordUnlock || {}), ...Object.fromEntries(det.map((id) => [id, true])) };
   }
-  if (vnMod.vnConfig(schema)) state.meta.vnMove = vnMoveOf(schema, prevState, state, moveAt, sceneMoves) ?? state.meta.vnMove ?? null;
+  if (vnMod.vnConfig(schema)) state.meta.vnMove = vnMoveOf(schema, prevState, state, moveAt, sceneMoves, sceneStart) ?? state.meta.vnMove ?? null;
   // 지연·브리지 소급 경로 — outputPhase가 이미 자기 몫을 쓴 뒤라 이어 붙인다
   recordChangeMemo(schema, state, changeLog, true);
   return { state, changeLog, rejected };
@@ -21197,12 +21471,12 @@ function applyLLMChangesInto(schema, state, changes, reasons, changeLog, seenTex
 }
 
 // ── ② 응답 단계 (afterRequest/output) ────────────────────────
-function outputPhase(schema, sendState, changes, reasons, { rng, rngSub = null, seenText = null, pinText = null, suggest = null, conflicts = null, detected = null, board = null, shop = null, msgr = null, stream = null, gazette = null, quests = null, choices = null, dayPassed = false, clock = null, sheetNotes = null, sheetMoment = false, moveAt = null, sceneMoves = null } = {}) {
+function outputPhase(schema, sendState, changes, reasons, { rng, rngSub = null, seenText = null, pinText = null, suggest = null, conflicts = null, detected = null, board = null, shop = null, msgr = null, stream = null, gazette = null, quests = null, choices = null, dayPassed = false, clock = null, sheetNotes = null, sheetMoment = false, moveAt = null, sceneMoves = null, sceneStart = null } = {}) {
   const state = reconcileState(schema, clone(sendState));
   const changeLog = [];
   const firedEvents = [];
   const cast = streamMod.begin(schema, state);   // 라이브 방송 (v1.42.0) — 요청을 보낸 그 상태로 이 응답이 라이브인지 찍는다. 델타보다 먼저
-  ({ changes, moveAt, sceneMoves } = liftMove(schema, changes, moveAt, sceneMoves));
+  ({ changes, moveAt, sceneMoves, sceneStart } = liftMove(schema, changes, moveAt, sceneMoves, sceneStart));
   ({ changes, clock } = liftClock(schema, changes, clock));   // 시각 보고 (v1.19.0) — changes 안에 넣어 온 것도
 
   // 5. 보조 모델 델타 적용 — 지난 턴 신고(wordUnlock)가 있으면 여기서 소비된다
@@ -21614,7 +21888,7 @@ function outputPhase(schema, sendState, changes, reasons, { rng, rngSub = null, 
   sheetMod.resolveDue(schema, state, { moment: sheetMoment === true });
 
   // 8.98 VN 무대 (v1.29.0) — 이번 응답에서 장소가 바뀐 자리. 켠 봇만 자리를 만들고, 매 턴 새로 쓴다(지난 인용이 남지 않게)
-  if (vnMod.vnConfig(schema)) state.meta.vnMove = vnMoveOf(schema, sendState, state, moveAt, sceneMoves);
+  if (vnMod.vnConfig(schema)) state.meta.vnMove = vnMoveOf(schema, sendState, state, moveAt, sceneMoves, sceneStart);
 
   // 8.99 톡방 알림 (v1.41.0) — 이번 턴이 다 끝난 상태로 조건을 본다. 숫자는 이때 값으로 굳는다
   if (msgrMod.msgrConfig(schema)) noteTalk(schema, changeLog, msgrMod.runNotices(schema, state));
@@ -21723,11 +21997,37 @@ function stopWhy(schema, state, ff) {
   return String(renderTemplate(ff.stopLabel, makeLookup(schema, state.vars))).trim() || null;
 }
 
-/** 📅 패널의 사람 줄 (v1.30.0) — 지금 있는 사람만. off = 이번 주 쉬는 요일, info = 제작자 상태 글을 지금 값으로 */
+/** 막힌 까닭 (v1.78.0) — 조건이 `까닭변수 == ""` 하나뿐이면 그 변수가 곧 사람이 읽을 까닭이다. 아니면 null (부르는 쪽이 조건을 풀어 쓴다) */
+function lockReason(schema, state, when) {
+  const id = /^\s*([A-Za-z_]\w*)\s*==\s*(?:""|'')\s*$/.exec(String(when ?? ''))?.[1];
+  if (!id) return null;
+  try { const v = makeLookup(schema, state.vars)(id); return typeof v === 'string' && v.trim() ? v.trim() : null; } catch { return null; }
+}
+
+/** 일하는 요일마다 { day, past, today } — 배정 화면의 차례 */
+function weekRows(schema, state, cfg) {
+  const days = timeConfig(schema)?.weekdays || [], now = weekdayNow(schema, state.vars);
+  return scheduleMod.workDays(cfg, days).map((day) => ({ day, past: scheduleMod.isPastDay(days, cfg.settleDay, day, now), today: day === now }));
+}
+
+/** 📅 배정 화면 맨 위의 요일 글 (schedule.dayInfo v1.78.0) — 안 적은 봇은 빈 배열 */
+function weekPanel(schema, state) {
+  const cfg = scheduleMod.scheduleConfig(schema);
+  if (!cfg?.crew?.length || !Object.keys(cfg.dayInfo).length) return [];
+  const lk = makeLookup(schema, state.vars);
+  return weekRows(schema, state, cfg).map(({ day, ...x }) => ({ day, text: cfg.dayInfo[day] ? String(renderTemplate(cfg.dayInfo[day], lk)).trim() : '', ...x }));
+}
+
+/** 📅 패널의 사람 줄 (v1.30.0) — 지금 있는 사람만. off = 이번 주 쉬는 요일, info = 제작자 상태 글을 지금 값으로, week = 요일마다 하는 일(set = 그날만 바꿨다, v1.78.0) */
 function crewPanel(schema, state) {
   const cfg = scheduleMod.scheduleConfig(schema);
   if (!cfg?.crew?.length) return [];
-  const lk = makeLookup(schema, state.vars);
+  const lk = makeLookup(schema, state.vars), rows = weekRows(schema, state, cfg);
+  const weekOf = (m) => {
+    if (!m.week) return null;
+    const jobs = schema.vars.find((x) => x.id === m.job)?.enum || [], plan = scheduleMod.weekPlan(m, state.vars);
+    return rows.map(({ day, ...x }) => { const job = scheduleMod.crewJob(cfg, m, state.vars, day, jobs); return { day, job, set: plan[day] === job, ...x }; });
+  };
   const cell = (vid) => {
     const v = schema.vars.find((x) => x.id === vid);
     return v ? { value: String(state.vars[vid] ?? v.init ?? ''), options: [...(v.enum || [])] } : null;
@@ -21735,7 +22035,7 @@ function crewPanel(schema, state) {
   return cfg.crew.filter((m) => { if (!m.when) return true; try { return truthy(evaluate(m.when, lk, null)); } catch { return false; } })
     .map((m) => ({
       id: m.id, label: m.label, job: cell(m.job), rest: cell(m.rest), today: lk(`today_${m.id}`),
-      off: cfg.restDays[String(state.vars[m.rest])] || [], info: m.info ? String(renderTemplate(m.info, lk)).trim() : '',
+      off: cfg.restDays[String(state.vars[m.rest])] || [], info: m.info ? String(renderTemplate(m.info, lk)).trim() : '', week: weekOf(m), restWord: cfg.restWord,
     }));
 }
 
@@ -22306,7 +22606,8 @@ function buildAuxPrompt(schema, state, narrative, userText, historyText, opts = 
   // 시킨 일이 없는 지시서가 된다 — 모델이 image·suggest까지 같이 흘려버린다.
   // JSON 겉껍데기(changes/reasons)는 그대로 둔다: 파서·적용 경로가 한 갈래로 유지된다.
   if (faceAsk) opts.addBudget?.(600);
-  if (movePlace) opts.addBudget?.(400);
+  const moved = movePlace ? state.meta?.vnFrom ?? null : null;   // 단추가 답보다 먼저 옮긴 턴 (v1.77.1)
+  if (movePlace) opts.addBudget?.(moved ? 800 : 400);
   const noVars = !specs;
   const sheetAsk = (!opts.allowAll && state) ? sheetMod.auxAsk(schema, state) : null; // 동적 시트 (v1.27.0) — 이번 턴에 실린 시트만
 
@@ -22450,7 +22751,20 @@ function buildAuxPrompt(schema, state, narrative, userText, historyText, opts = 
     movePlace ? '' : null,
     movePlace ? `If the scene moves to another place in this reply (you change "${movePlace}"), also include "move_at": a short quote (10-25 chars) copied EXACTLY from the paragraph where the new place begins.` : null,
     movePlace ? `- 이번 서사에서 실제로 여러 번 이동하면 출발지로 돌아온 경우에도 최상위 "scene_moves"에 도착 순서대로 모두 적어라(복귀 포함, 최대 8개). 예: [{"place":"도착지 이름","anchor":"도착 문단에서 그대로 딴 10~25자"},{"place":"돌아온 장소 이름","anchor":"복귀 문단의 고유한 인용"}]. place는 위 ${movePlace}의 허용 장소만. 언급·계획·회상은 제외한다. changes.${movePlace}에는 최종 장소가 달라질 때만 그 장소 하나를 적어라.` : null,
+    moved ? movedAsk(schema, state, movePlace, moved) : null,
   ].filter((x) => x !== null).join('\n');
+}
+
+/** 단추가 답보다 먼저 장소나 날을 옮긴 턴 — 보조는 옮긴 뒤의 상태만 보니, 글이 어디서 시작하는지 따로 묻는다 (v1.77.1) */
+function movedAsk(schema, state, movePlace, left) {
+  const now = String(makeLookup(schema, state.vars)(movePlace) ?? ''), slept = left.slept != null, hm = (e) => `${String(Math.floor((e % MIN_PER_DAY) / 60)).padStart(2, '0')}:${String(e % 60).padStart(2, '0')}`;
+  const what = [left.place !== now ? `장소 ${left.place} → ${now}` : '', slept ? `시각 전날 ${hm(left.slept)} → 이튿날 ${hm(state.vars[EPOCH_KEY])}` : ''].filter(Boolean).join(' · ');
+  return [
+    `- [먼저 옮긴 턴] 서사를 쓰기 전에 시스템이 상태를 옮겨 놓았다(${what}). 서사는 대개 옮기기 전 장면에서 시작하므로 위에 적힌 현재 장소를 시작 장소로 여기지 마라.`,
+    `  · 최상위 "scene_start"에 서사의 첫 문단이 실제로 벌어지는 장소 이름 하나를 적어라(${left.place} 또는 위 허용 장소).`,
+    `  · "scene_moves"에는 그 뒤에 도착한 곳을 빠짐없이 적어라. 현재 장소인 ${now}에 도착한 것도 적는다.${slept ? ` 이번 턴은 최대 ${vnMod.VN_MAX_MOVES}개까지.` : ''}`,
+    slept ? '  · scene_moves의 각 줄에 그 장면의 시각을 24시간 "time"으로 더하라. 글에 없으면 장면에 맞게 어림한다. 예: {"place":"장소 이름","anchor":"그대로 딴 인용","time":"22:30"}' : null,
+  ].filter(Boolean).join('\n');
 }
 
 /**
@@ -22857,7 +23171,7 @@ function parseAuxResponse(text) {
   const obj = extractJsonObject(text, 'changes');
   if (!obj) return null;
   // (함수 안에 두는 이유: test-parse가 이 함수를 단독 추출해 평가한다)
-  const KNOWN_AUX_KEYS = ['changes', 'reasons', 'suggest', 'conflicts', 'detected', 'image', 'images', 'board', 'hot', 'shop', 'quests', 'choices', 'msgr', 'stream', 'gazette', 'day_passed', 'clock', 'sheet_notes', 'sheet_moment', 'move_at', 'scene_moves', 'faces'];
+  const KNOWN_AUX_KEYS = ['changes', 'reasons', 'suggest', 'conflicts', 'detected', 'image', 'images', 'board', 'hot', 'shop', 'quests', 'choices', 'msgr', 'stream', 'gazette', 'day_passed', 'clock', 'sheet_notes', 'sheet_moment', 'move_at', 'scene_moves', 'scene_start', 'faces'];
   // (v1.14.5) 아는 최상위 키가 하나도 없는 객체({"delta":…})는 형식 위반 — "변화 없음"으로 삼키면 어댑터의 재시도 기회를 잃는다
   if (!KNOWN_AUX_KEYS.some((k) => k in obj)) return null;
   const changes = (obj.changes && typeof obj.changes === 'object' && !Array.isArray(obj.changes)) ? { ...obj.changes } : {};
@@ -22897,6 +23211,7 @@ function parseAuxResponse(text) {
     sheetMoment: sheetMomentRaw === true || sheetMomentRaw === 'true' || sheetMomentRaw === 1,
     // VN 무대 (v1.29.0) — 새 장소가 시작되는 문단의 인용. 장소가 정말 바뀌었는지는 엔진 outputPhase가 본다
     sceneMoves: Array.isArray(obj.scene_moves) ? obj.scene_moves : null,
+    sceneStart: ((s) => (typeof s === 'string' && s.trim() ? s.trim().slice(0, 100) : null))(obj.scene_start?.place ?? obj.scene_start),   // 단추가 먼저 옮긴 턴의 시작 장소 (v1.77.1)
     moveAt: (typeof obj.move_at === 'string' && obj.move_at.trim()) ? obj.move_at.trim().slice(0, 80) : null,
     truncated: obj.__truncated === true };  // 잘린 응답을 구제한 것 (v1.9.8) — 어댑터가 상태줄·콘솔에 알린다
 }
@@ -22908,7 +23223,7 @@ module.exports = {
   frontIdleSchedule: (f) => frontMod.idleSchedule(frontMod.frontsConfig({ fronts: [f] })?.[0] || { stages: [] }), // 무대 뒤 (v1.12.0) — 편집기 "방치하면"
   sendPhase, outputPhase, earn, failLine, toggleAction, runInstant, castSend, noteDeed, noteHands, autoArmActions, actionAvailability, rollCheck, checkOdds, rollFightRound, findChoiceEvent, pendingChoiceEvent, pickChoice, offstageFired, dayCloseAction,
   dropThoughts, auxFailure, auxMissText,   // 보조가 답하지 못한 응답 (v1.58.0)
-  auxRequest, renderTemplate, crewPanel, quietIds, quoteSafe, listClockNow, dueClock, dueText, buildAuxPrompt, auxAllowList, auxOutputBudget, auxHasWork, actionGateOpen, parseAuxResponse, extractJsonObject, salvageTruncatedJson, formatHistory, applyChatCommands, commandSpecs,
+  auxRequest, renderTemplate, crewPanel, weekPanel, lockReason, quietIds, quoteSafe, listClockNow, dueClock, dueText, buildAuxPrompt, auxAllowList, auxOutputBudget, auxHasWork, actionGateOpen, parseAuxResponse, extractJsonObject, salvageTruncatedJson, formatHistory, applyChatCommands, commandSpecs,
   isSetupPending, applyPreset, setupPhase, buildSetupPrompt, parseSetupResponse,
   weekdayNow, armFastForward, closeDayAtSend, runFastForward, // 주간 일정 ⏩ 빨리 가기 (v1.28.0)
   DEFAULT_TEXT_MAXLEN, DEFAULT_LIST_MAX_ITEMS, DEFAULT_LIST_ITEM_MAXLEN,
@@ -24247,6 +24562,7 @@ class SimSession {
       sheetNotes: parsed.sheetNotes ?? null, // 동적 시트 메모 (v1.27.0) — 같은 응답에 얹혀 온다
       sheetMoment: parsed.sheetMoment === true, // 동적 시트 일단락 신호 (v1.27.0)
       sceneMoves: parsed.sceneMoves ?? null,
+      sceneStart: parsed.sceneStart ?? null, // 단추가 먼저 옮긴 턴의 시작 장소 (v1.77.1)
       moveAt: parsed.moveAt ?? null,         // VN 무대 (v1.29.0) — 장소가 바뀐 문단의 인용
     });
     // 동적 시트 (v1.27.0) — 되감기가 돈 턴이면 다음 갱신 대화를 그 뒤부터. 응답 단계 되감기는 이 응답까지 지워진 시간선(cut = outIndex),
@@ -26408,7 +26724,7 @@ function makeForms({ h, bindInput, bindArea, bindLines, bindSelect, bindCheck, s
     if (at === 'party.slot.choices') return E(o?.var);
     if (at === 'party.tab.actionInfo') return o?.actions || [];
     if (at === 'messenger.people') return [...new Set((S().messenger?.rooms || []).flatMap((r) => (r?.members || []).map((m) => m?.name ?? m)).filter((x) => typeof x === 'string'))];
-    if (at === 'schedule.days') return weekdays().filter((d) => d !== S().schedule?.settleDay);
+    if (at === 'schedule.days' || at === 'schedule.dayInfo') return weekdays().filter((d) => d !== S().schedule?.settleDay);
     if (at === 'schedule.restDays') return [...new Set((S().schedule?.crew || []).flatMap((m) => byId(m?.rest)?.enum || []))];
     if (at === 'vn.names') return [...new Set((S().assets?.packs || []).flatMap((p) => p?.slots?.[0]?.values || []))];
     if (at === 'vn.bg.weather') return E(o?.weatherVar);
@@ -31177,7 +31493,7 @@ function patchIdDigest(schema) {
   if (schema.schedule && typeof schema.schedule === 'object' && !Array.isArray(schema.schedule)) {
     const sdays = schema.schedule.days && typeof schema.schedule.days === 'object' ? schema.schedule.days : {};
     const screw = Array.isArray(schema.schedule.crew) ? schema.schedule.crew.filter((m) => m && typeof m === 'object') : [];
-    const dayVars = [...new Set([...Object.values(sdays), ...screw.flatMap((m) => [m.job, m.rest])].filter((v) => typeof v === 'string' && v))];
+    const dayVars = [...new Set([...Object.values(sdays), ...screw.flatMap((m) => [m.job, m.rest, m.week])].filter((v) => typeof v === 'string' && v))];
     out.push('', '### 주간 일정 (schedule) — 패치로 못 다룹니다. 참조만 알아 두세요',
       `- 요일 칸 변수: ${dayVars.map((v) => `\`${v}\``).join(' ') || '(없음)'} — **remove 금지** (지우면 가져오기 정지)`,
       '- 조건식·자리표시자에서는 `today_job`(오늘 요일 칸의 값, 칸 없는 날·정산날은 빈 글)을 쓸 수 있습니다'
@@ -31275,7 +31591,7 @@ function featureDigestLines(s) {
   if (fmObj(s.checkpoint)) lines.push(`- **되감기**: ${brief(s.checkpoint, ['notify'])}`);
   if (fmObj(s.schedule)) {
     const sd = fmObj(s.schedule.days) ? s.schedule.days : {};
-    lines.push(`- **주간 일정**: ${brief(s.schedule)} — 오늘 칸은 \`today_job\`${held(...Object.values(sd), ...(Array.isArray(s.schedule.crew) ? s.schedule.crew.flatMap((m) => [m?.job, m?.rest]).filter(Boolean) : []))}`);
+    lines.push(`- **주간 일정**: ${brief(s.schedule)} — 오늘 칸은 \`today_job\`${held(...Object.values(sd), ...(Array.isArray(s.schedule.crew) ? s.schedule.crew.flatMap((m) => [m?.job, m?.rest, m?.week]).filter(Boolean) : []))}`);
   }
   for (const lc of (Array.isArray(s.liveChoices) ? s.liveChoices.filter(fmObj) : fmObj(s.liveChoices) ? [s.liveChoices] : [])) lines.push(`- **보조 갈림길**: ${brief(lc)}`);
   if (fmObj(s.rules?.randomEvents?.gauge)) lines.push(`- **사건 게이지**: ${brief(s.rules.randomEvents.gauge)}${fmN(s.rules.randomEvents.streams) ? ` · 줄기 ${s.rules.randomEvents.streams.filter(fmObj).map((x) => `\`${x.id}\`${x.label ? `(${x.label})` : ''}`).join(' · ')}` : ''}`);
@@ -40010,11 +40326,11 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       const crew = Array.isArray(S.crew) ? S.crew.filter(isObjS) : null, hasDays = Object.keys(D).length > 0;
       // 배정 방식 (v1.53.0) — 둘을 같이 쓰면 오류라, 쓰던 쪽을 비워야 바꿀 수 있다 (말없이 지우지 않는다)
       const mode = bindSelect(crew ? 'crew' : 'days', [['days', '요일마다 할 일 하나'], ['crew', '사람마다 맡을 일과 쉬는 날']], (x) => {
-        if (x === 'crew') { delete S.days; S.crew = [{ id: 'p1', label: '이름', job: '' }]; } else { delete S.crew; delete S.restDays; delete S.restWord; delete S.off; S.days = {}; } rerender(); });
+        if (x === 'crew') { delete S.days; S.crew = [{ id: 'p1', label: '이름', job: '' }]; } else { delete S.crew; delete S.restDays; delete S.restWord; delete S.off; delete S.dayInfo; S.days = {}; } rerender(); });
       const stuck = crew ? crew.some((m) => m.job) : hasDays;
       if (stuck) mode.disabled = true;
       body.appendChild(sField('배정 방식', mode, stuck ? '지금 적은 것이 있어서 잠겼어요 — 바꾸려면 아래 칸을 먼저 비우세요.' : '사람이 둘 이상이면 사람마다 정하는 쪽이 편해요.'));
-      if (crew) body.appendChild(forms.form('schedule', forms.root(S), '$.schedule', { only: ['crew', 'restDays', 'restWord', 'off'] }));
+      if (crew) body.appendChild(forms.form('schedule', forms.root(S), '$.schedule', { only: ['crew', 'restDays', 'restWord', 'off', 'dayInfo'] }));
       if (!crew && !enums.length) {
         body.appendChild(h('div', { class: 'sce-hint' }, '고를 일 목록이 될 enum 변수가 없어요 — [변수] 탭에서 enum 변수(예: 우유·꿀·휴식)를 먼저 만드세요.'));
       }
@@ -50780,6 +51096,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
   const bgmMod = SimCore.require('bgm');           // 🎵 배경음악 (v1.46.0)
   const scheduleMod = SimCore.require('schedule'); // 📅 주간 일정 (v1.28.0) — 게임 패널 8호
   const profileMod = SimCore.require('profile');   // 🔀 프로필 (v1.24.0) — 한 봇에 판 여러 벌, 채팅마다 하나
+  const githubMod = SimCore.require('github');
   const bundleMod = SimCore.require('bundle');     // 🧩 번들 조각 · 업데이트 병합 (v1.25.0)
   const choiceMod = SimCore.require('choice');     // 보조 갈림길 (v1.8.0) — 지연 경로 적용 (v1.14.6)
   const { makeUnstableRng } = SimCore.require('rng');
@@ -51141,23 +51458,26 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
   }
   /** 교체·병합 전 백업 (캐릭터당 최근 3개) — 스키마 백업과 같은 결의 안전망. 지문 사본도 같이 넣어 [교체 되돌리기]가 함께 돌린다.
    *  why = 무엇을 하기 전인지(목록에 보인다), undo = 되돌리기 전 상태. 보관했으면 true */
-  async function bundleBackup(char, bases, why = '', undo = false) {
+  async function bundleBackup(char, bases, why = '', undo = false, verify = false) {
     try {
       const head = JSON.stringify({ lorebook: char.globalLore || [], regex: char.customscript || [], bases: bases || {} }).slice(0, -1);
-      await backupPush(bundleBkKeyBase(char), `${head},"why":${JSON.stringify(String(why))}${undo ? ',"undo":true' : ''}}`, undo ? 4 : 3, (a) => typeof a === 'string' && (a === head + '}' || a.startsWith(head + ',"why":')));
+      const saved = await backupPush(bundleBkKeyBase(char), `${head},"why":${JSON.stringify(String(why))}${undo ? ',"undo":true' : ''}}`, undo ? 4 : 3, (a) => typeof a === 'string' && (a === head + '}' || a.startsWith(head + ',"why":')));
+      if (verify && !(await backupRead(saved))?.startsWith(head)) return false;
       return true;
     } catch (e) { console.log('[simcore] 번들 백업 실패:', e.message); return false; }
   }
   /** 브리지 재굽기 (v1.14.6) — 스키마를 바꿨는데 브리지가 옛 템플릿이면 옛 선택지·옛 변수로 보조를 부른다. 번들 넣기와 되돌리기가 같이 쓴다 (v1.59.0) */
-  async function rebakeBridge(why) {
+  async function rebakeBridge(why, target = null) {
     try {
       const c2 = await Risuai.getCharacter();
+      if (target && (turnBusy || c2?.chaId !== target)) return;
       const set = c2 ? bridgeSetForChar(c2) : null; // 🔀 프로필이 있으면 판마다 (v1.24.0)
       if (c2 && set && hasLuaBridge(c2) && bridgeIsStale(c2, set)) { installLuaBridgeOn(c2, set); await Risuai.setCharacter(c2); console.log(`[simcore] ${why} 뒤 루아 브리지 다시 구움`); }
     } catch (e) { console.log(`[simcore] ${why} 뒤 브리지 재굽기 실패:`, e.message); }
   }
   /** 캐릭터에 쓴 뒤의 뒷정리 — 되읽기 대조 · 편집기 작업본 · 루아 브리지. 통째 교체와 조각 병합이 같이 쓴다. 반환: 시스템이 그 스키마로 도는가 */
-  async function bundleAfterWrite(bundled) {
+  async function bundleAfterWrite(bundled, target = null) {
+    const switched = () => target && (turnBusy || !charKey?.startsWith(target + ':'));
     charKey = null;
     await loadForCurrentChar();
     // 되읽기 레이스 방어 (v0.85.1과 동일 사연) — setCharacter 직후의 getCharacter가 옛
@@ -51167,16 +51487,17 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     if (bundled) {
       const want = sig(bundled);
       const gotBase = () => sig((profileList.length ? baseSchema : schema) ?? {}); // 🔀 이 채팅이 프로필이면 schema는 덧칠 얹은 판 (v1.24.0)
-      for (let i = 0; i < 3 && gotBase() !== want; i++) {
+      for (let i = 0; i < 3 && !switched() && gotBase() !== want; i++) {
         await new Promise((res) => setTimeout(res, 350));
         charKey = null;
         await loadForCurrentChar();
       }
       // 편집기 작업본도 번들 스키마로 — 세이브 가져오기와 같은 규약. 안 하면 빈/옛
       // 작업본이 더티 배너로 남아 [지금 적용]이 방금 넣은 스키마를 도로 지우려 든다.
+      if (target && (switched() || gotBase() !== want || (await Risuai.getCharacter())?.chaId !== target)) return false;
       if (editor) loadIntoEditor(bundled, '');
     }
-    if (bundled) await rebakeBridge('번들 교체');
+    if (bundled) await rebakeBridge('번들 교체', target);
     return !!bundled && sig((profileList.length ? baseSchema : schema) ?? {}) === sig(bundled);
   }
   /** 번들 칸에 온 파일이 무엇인가 — { kind: 'piece'|'whole' } 또는 { error } */
@@ -51188,22 +51509,32 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     return bad ? { error: bad } : { kind: 'whole' };
   }
   /** 전체 번들(형식 1) 통째 교체 — v1.0.5부터의 흐름 그대로. 캐릭터에 쓰는 결과는 안 바뀌고, 지문만 정리한다 (v1.25.0) */
-  async function bundleWholeApply(data) {
+  async function bundleWholeApply(data, remote = null) {
     try {
-      const char = await Risuai.getCharacter();
+      let char = await Risuai.getCharacter();
+      if (remote) remote.check(char);
       if (!char) return { ok: false, html: '<span class="status-bad">캐릭터가 선택되지 않음</span>' };
       if (!await canWrite()) return { ok: false, html: `<span class="status-bad">${escapeText(WRITE_OFF_MSG)}</span>` };
       let bases = {};
-      try { bases = await bundleBases(char); } catch { bases = {}; }
-      await bundleBackup(char, bases, `'${data.name || '이름 없는'}' 번들을 넣기 전`);
+      try { bases = await bundleBases(char); } catch { if (remote) throw new Error(BUNDLE_BASE_READ_FAIL); }
+      const saved = await bundleBackup(char, bases, `'${data.name || '이름 없는'}' 번들을 넣기 전`, false, !!remote);
+      if (remote && !saved) throw new Error('현재 카드의 백업을 확인할 수 없어 업데이트를 중단했어요.');
       // 번들 속 스키마를 미리 읽어 둔다 — 적용 검증(되읽기 대조)과 편집기 갱신에 쓴다
       let bundled = null;
       try {
         const entry = data.lorebook.find((l) => l.comment === SCHEMA_LORE_COMMENT);
         if (entry) { const p = JSON.parse(entry.content); if (validateSchema(p).ok) bundled = p; }
       } catch { /* 동봉 스키마 손상 — 없음으로 취급 */ }
+      // 내려받기·백업 사이에 봇이나 작업본이 바뀔 수 있다. 최신 카드에 확인한 내용만 얹는다.
+      if (remote) {
+        char = await Risuai.getCharacter();
+        remote.check(char);
+        if (!bundled) throw new Error('업데이트의 스키마를 읽지 못했어요.');
+      }
       applyBundleToChar(char, data);
       await Risuai.setCharacter(char);
+      // 쓰기가 무시된 환경에서 업데이트 기록만 앞서지 않게 한다.
+      if (remote) await remote.verify(char);
       // 🧩 통째 교체는 조각이 넣은 것까지 갈아 끼운다 — 그 지문을 지우고(사본은 위 백업에), id가 있는 번들이면 자기 지문을 남긴다.
       // 캐릭터에 쓴 바로 뒤에 한다: 아래 뒷정리가 던져도 "넣은 것은 사라졌는데 지문만 남은" 상태가 안 되게
       try {
@@ -51211,14 +51542,14 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
         if (bundleMod.validBundleId(data.id)) await saveBundleBase(char, data, bundleMod.fingerprintOf(data));
       } catch (e) { console.log('[simcore] 번들 지문 정리 실패:', e.message); }
       let settled = false;
-      try { settled = await bundleAfterWrite(bundled); }
+      try { settled = await bundleAfterWrite(bundled, remote ? char.chaId : null); }
       catch (e) { console.log('[simcore] 번들 교체 뒤 뒷정리 실패:', e.message); }
       const profKept = (char.globalLore || []).filter((l) => profileMod.profileNameOf(l) != null).length;
       const profBroken = profileList.filter((x) => !x.ok).map((x) => x.name);
       return { ok: true, html: `<span class="status-ok">✓ 교체 완료 — 로어북 ${data.lorebook.length}개`
         + `${Array.isArray(data.regex) ? ` · 정규식 ${data.regex.length}개로 교체` : ''}`
         + `${Array.isArray(data.regexAdd) && data.regexAdd.length ? ` · 정규식 ${data.regexAdd.length}개 덧붙임 (카드 정규식 ${(char.customscript || []).length - data.regexAdd.length}개 유지)` : ''}`
-        + `${settled ? ' · 시스템 인식됨 — 새 채팅에서 [새 시작]으로 시작하세요'
+        + `${settled ? (remote ? ' · 봇 업데이트 완료 — 기존 채팅에서 이어 가세요' : ' · 시스템 인식됨 — 새 채팅에서 [새 시작]으로 시작하세요')
           : bundled ? ' · ⚠ 리수 반영이 늦어요 — 패널을 닫았다 다시 열어 확인해 주세요'
             : data.lorebook.some((l) => l.comment === SCHEMA_LORE_COMMENT)
               ? ' · ⚠ 동봉 ⚙simcore가 검증을 못 넘어 시스템이 꺼졌습니다 — [교체 되돌리기]로 복구'
@@ -51389,11 +51720,15 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
   const BUNDLE_RECIPE_PREFIX = 'sim:bundle-recipe:';
   const bundleRecipeKey = (char) => `${BUNDLE_RECIPE_PREFIX}${char.chaId ?? char.name}`;
   /** 이 캐릭터의 내보내기 구성 — [{ id, kind: 'piece'|'whole', name, note, rev, picks }] (조각마다 하나 + 전체 번들 하나) */
-  async function bundleRecipes(char) {
+  async function bundleRecipes(char, strict = false) {
     try {
-      const a = JSON.parse(await Risuai.pluginStorage.getItem(bundleRecipeKey(char)));
+      const a = JSON.parse((await Risuai.pluginStorage.getItem(bundleRecipeKey(char))) ?? 'null');
+      if (a != null && !Array.isArray(a)) throw new Error();
       return Array.isArray(a) ? a.filter((r) => r && typeof r.id === 'string' && (r.kind === 'piece' || r.kind === 'whole')) : [];
-    } catch { return []; }
+    } catch {
+      if (strict) throw new Error('지난 배포 기록을 읽지 못해 중단했어요. [지난 번들 파일에서 구성 되살리기]로 복원해 주세요.');
+      return [];
+    }
   }
   async function saveBundleRecipe(char, recipe) {
     const list = (await bundleRecipes(char)).filter((r) => r.id !== recipe.id && !(recipe.kind === 'whole' && r.kind === 'whole'));
@@ -51410,15 +51745,37 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     } catch { return l; }
   }
   /** 전체 번들 내보내기 — 지금 모양(simcoreBundle: 1) + id·rev. 옛 플러그인도 통째 교체로 그대로 받는다 */
-  async function bundleExportWhole(char) {
+  async function bundleExportWhole(char, github = null) {
     const base = bundleFromChar(char, schema?.meta?.name);
     if (!base.lorebook.length) return { data: base, error: '이 캐릭터의 로어북이 비어 있음 — 내보낼 게 없어요' };
-    const prev = (await bundleRecipes(char)).find((r) => r.kind === 'whole');
-    const id = prev ? prev.id : bundleMod.newBundleId();
-    const rev = (prev && Number.isFinite(Number(prev.rev)) ? Number(prev.rev) : 0) + 1;
-    const data = { simcoreBundle: 1, id, rev, name: base.name, lorebook: base.lorebook.map(stripKeepFromLore), ...(base.regex ? { regex: base.regex } : {}) };
-    try { await saveBundleRecipe(char, { id, kind: 'whole', name: data.name, rev }); }
-    catch (e) { console.log('[simcore] 번들 구성 저장 실패:', e.message); }
+    const prev = (await bundleRecipes(char, !!github)).find((r) => r.kind === 'whole');
+    const githubBase = github ? githubMod.baseOf(base.lorebook).schema : null;
+    // 보통 파일에 기록된 배포처는 제작자용 내보내기에서만 다음 버전으로 잇는다.
+    let source;
+    if (github) source = githubMod.sourceOf(githubBase);
+    else {
+      try { source = githubMod.sourceOf(githubMod.baseOf(base.lorebook).schema); }
+      catch { /* 일반 파일은 ⚙simcore 없이도 내보낼 수 있다 */ }
+    }
+    if (github && source && prev && source.id !== prev.id) throw new Error('카드와 지난 전체 번들의 ID가 달라요. [지난 번들 파일에서 구성 되살리기]로 배포본을 먼저 불러오세요.');
+    const id = prev?.id || source?.id || bundleMod.newBundleId();
+    const rev = Math.max(Number(prev?.rev) || 0, source?.id === id ? source.rev : 0) + 1;
+    let data = { simcoreBundle: 1, id, rev, name: githubBase?.meta.name || base.name, lorebook: base.lorebook.map(stripKeepFromLore), ...(base.regex ? { regex: base.regex } : {}) };
+    if (github) data = githubMod.forExport(data, github.url, github.note, validateSchema);
+    else if (source) {
+      // 일반 파일을 임의로 배포판으로 승격하지 않는다. 상이한 버전 표식은 받는 쪽에 싣지 않는다.
+      const { entry, schema: copy } = githubMod.baseOf(data.lorebook);
+      delete copy.meta.bundleUpdate;
+      data.lorebook = data.lorebook.map(l => l === entry ? { ...l, content: JSON.stringify(copy) } : l);
+    }
+    const url = github ? githubMod.rawUrl(github.url) : prev?.url;
+    try {
+      await saveBundleRecipe(char, { id, kind: 'whole', name: data.name, rev, ...(url ? { url } : {}) });
+      if (github && !(await bundleRecipes(char, true)).some(r => r.kind === 'whole' && r.id === id && r.rev === rev && r.url === url)) throw new Error();
+    } catch (e) {
+      if (github) throw new Error('버전 기록을 저장하지 못했어요. 저장 공간을 확인해 주세요.');
+      console.log('[simcore] 번들 구성 저장 실패:', e.message);
+    }
     return { data };
   }
   /** 조각 내보내기 — 혼자 검증을 못 넘으면 errors만 돌려주고 아무것도 저장하지 않는다(rev도 안 오른다) */
@@ -51445,6 +51802,10 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
         rev: Number.isFinite(Number(data.rev)) ? Number(data.rev) : 1, picks, sigs: bundleMod.pickSigs(char, picks) };
     } else if (data && data.simcoreBundle === 1 && bundleMod.validBundleId(data.id)) {
       recipe = { id: data.id, kind: 'whole', name: String(data.name || ''), rev: Number.isFinite(Number(data.rev)) ? Number(data.rev) : 1 };
+      try {
+        const source = githubMod.sourceOf(githubMod.baseOf(data.lorebook).schema);
+        if (source?.id === recipe.id && source.rev === recipe.rev) recipe.url = source.url;
+      } catch { /* 예전 번들에는 업데이트 주소가 없다 */ }
     } else return { error: 'id가 든 번들 파일이 아니에요 — v1.25.0부터 내보낸 번들·조각 파일을 골라 주세요' };
     await saveBundleRecipe(char, recipe);
     return { recipe };
@@ -52463,7 +52824,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
   let questView = { tab: 'offers' };                // 의뢰판 (v1.7.9): 'offers' 게시 | 'mine' 수주 중
   let mapBgShown = { sheet: null, url: null, ask: null };   // 지도 뒤에 지금 깔린 장소 배경 (v1.34.0)
   let mapUi = { cat: null, sel: null, sheet: null }; // 지도 (v1.23.0): 분류 거르기 · 고른 장소 열쇠 · 구경 중인 장(v1.26.0, null = 지금 여기를 따라간다)
-  let scheduleView = { confirm: false };             // 주간 일정 (v1.28.0): ⏩ 빨리 가기 경고 상자가 열렸나
+  let scheduleView = { confirm: false, day: null };  // 주간 일정 (v1.28.0): ⏩ 빨리 가기 경고 상자가 열렸나 · 펼친 요일 칸 '사람:요일' (v1.78.0)
   let questBusy = false;
   let achBorn = null;   // 업적 (v1.63.0): 방금 온 답 { p: 채팅의 저장소, n } — 그 글에서만 뜬다. 채팅을 떠나거나 새로 고치면 지난 것이 또 터지지 않게 비운다. ⚠ 첫 로드가 읽으니 여기 있어야 한다
   let achUi = { group: null, list: false, pick: null, fresh: [] }, achBook = { cha: null, map: {} }, achQueue = [], achRun = null;   // 업적 앱에서 고른 것 · 다른 채팅 기록 · 패널 위에 띄울 차례
@@ -54553,7 +54914,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     if (!parsed) { console.log('[simcore] 지연 응답 JSON 파싱 실패:', text.slice(0, 150)); return null; }
     if (parsed.truncated) console.log('[simcore] 지연 응답 잘림 — 완성된 항목만 반영');
     const amended = engine.applyChangesToState(schema, session.current, parsed.changes, parsed.reasons, seenText, parsed.suggest, parsed.conflicts, parsed.detected,
-      { sceneMoves: parsed.sceneMoves, clock: parsed.clock, dayPassed: parsed.dayPassed, moveAt: parsed.moveAt }); // 지연 경로도 시각 보고 프롬프트로 물었다 — 안 넘기면 시간이 멈춘다 (v1.19.0)
+      { sceneMoves: parsed.sceneMoves, clock: parsed.clock, dayPassed: parsed.dayPassed, moveAt: parsed.moveAt, sceneStart: parsed.sceneStart }); // 지연 경로도 시각 보고 프롬프트로 물었다 — 안 넘기면 시간이 멈춘다 (v1.19.0)
     session.current = amended.state;
     // 보드 델타 (v0.95) — 지연 경로에서도 적용. 표류 rng는 비시드(소급이라 리롤 정합 무관)
     if (parsed.board && boardMod.boardConfig(schema)) {
@@ -54858,7 +55219,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
             const sess = await landOn(t, outIndex);
             if (!sess) { console.log('[simcore] 지연 결과 폐기 — 다음 턴이 진행됨 (out', outIndex, '/ 지금', lastOutIndex + ')'); lastAux.status = `${lastAux.status || ''} · 지연 결과가 늦게 와서 버림`; return; }
             await applyLate(text, { t, sess, outIndex, seenText });
-            if (sess.current.meta.vnMove?.moves && viewing(t) && lastOutIndex === outIndex && !turnBusy) {
+            if ((sess.current.meta.vnMove?.moves || sess.current.meta.vnMove?.start) && viewing(t) && lastOutIndex === outIndex && !turnBusy) {
               await redrawMessage(t.chaIdx, t.chatIdx, outIndex);
             }
           }, '델타', () => blockedMiss(t, outIndex));
@@ -55084,10 +55445,8 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
         startWords: from && from.words, startPlace: from && from.place, endWords: end.words, endPlace: end.place, startSky: from && from.sky, endSky: end.sky, startTune: from && from.tune, endTune: end.tune, wasHot: !!mem.hot.get(Math.max(-1, ...[...mem.hot.keys()].filter((k) => k < n))),
         cueScenes: (specs) => { let s = st; return specs.map((x) => vnScene(sch, cfg, s = vnMod.cueState(sch, cfg, s, x))); },   // 무대 지시 (v1.38.0) — 앞 지시에 이어 쌓는다
         sceneMoves: n <= last ? snap?.meta?.vnMove?.moves : null,
-        placeScene: (place) => {
-          const baseState = start || st;
-          return vnScene(sch, cfg, { ...baseState, vars: { ...baseState.vars, [vnMod.placeVarOf(sch)]: place } });
-        },
+        placeScene: (place, at = null) => (at != null && left ? vnScene(schemaForState(left), cfg, vnMod.stateAt(schemaForState(left), left, place, at)) : vnScene(sch, cfg, vnMod.stateAt(sch, start || st, place))),   // at = 단추를 누르기 전 날의 시계 (v1.77.1)
+        sceneStart: n <= last ? snap?.meta?.vnMove?.start ?? null : null, ...vnMod.leftClock(left, start),
         moveAnchor: n <= last ? snap?.meta?.vnMove?.anchor ?? null : null,   // 생성 중인 글엔 지난 턴의 인용이 남아 있다
         prevChars: prev >= 0 ? mem.chars.get(prev) : [], left: left && start && snap ? vnScene(schemaForState(left), cfg, left) : null,   // 단추로 떠난 턴은 답을 쓰기 전에 장소가 바뀌어 있다 — 글이 떠나는 장면부터 시작하면 배경이 앞서간다 (v1.69.0)
         statusHtml: renderFor(idxStr), statusTop: sch.statusUI?.position === 'top', buttons, fsOk: clickable,
@@ -56224,7 +56583,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
         armed: !!session.current.meta.armed[a.id],
         disabled: !avail.ok,
         reason: !avail.ok && avail.reason === '조건 미충족' && a.when
-          ? `조건 미충족 — ${humanCond(a.when)}` : (avail.reason ?? ''),
+          ? engine.lockReason(schema, session.current, a.when) ?? `조건 미충족 — ${humanCond(a.when)}` : (avail.reason ?? ''),   // 봇이 까닭을 글로 적어 두는 조건(why == "")이면 그 글을 그대로 (v1.78.0)
       };
     });
   }
@@ -56334,7 +56693,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
       const label = def?.label ?? actionId;
       // 이유가 '조건 미충족'뿐이면 조건을 사람 말로 풀어 붙인다 (v0.85.3)
       const why = r.blocked === '조건 미충족' && def?.when
-        ? `조건 미충족 — ${humanCond(def.when)}` : r.blocked;
+        ? engine.lockReason(schema, session.current, def.when) ?? `조건 미충족 — ${humanCond(def.when)}` : r.blocked;
       // 규칙 #6 — 게임 패널이 떠 있는 동안 호스트 알림(Risuai.alert)은 우리 전체화면 iframe
       // **뒤에** 떠서 문구가 안 보이고 닫을 수도 없다 (실사고: 패널의 잠긴 액션 클릭).
       // 패널이 보이면 패널 안 공지줄(gameNotice)로, 아니면 기존대로 호스트 알림으로.
@@ -56429,6 +56788,22 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
       #sc-game .scs-name { flex:0 0 auto; min-width:56px; color:#9db8e8; font-size:12.5px; }
       #sc-game .scs-chips { display:flex; flex-wrap:wrap; gap:6px; }
       #sc-game .scs-mark { color:#5d6b87; font-size:12px; }
+      /* 요일 글과 요일별 칸 (v1.78.0) */
+      #sc-game .scs-week { display:grid; grid-template-columns:repeat(auto-fit,minmax(118px,1fr)); gap:6px; padding:6px 10px 8px; }
+      #sc-game .scs-wd { display:flex; gap:7px; align-items:baseline; min-width:0; padding:6px 9px; border:1px solid #2b3d63; border-radius:8px; font-size:12px; line-height:1.4; color:#a7b4cc; }
+      #sc-game .sct .scs-week { padding:0 0 9px; }
+      #sc-game .sct .scs-wd { font-size:13px; background:var(--sct-card); border-color:var(--sct-line); color:var(--sct-dim); }
+      #sc-game .sct .scs-wd.scs-today { border-color:var(--sct-accent); }
+      #sc-game .scs-wd b { flex:0 0 auto; color:#dfe7f5; }
+      #sc-game .sct .scs-wd b { color:var(--sct-ink); }
+      #sc-game .scs-wd span { min-width:0; overflow-wrap:anywhere; }
+      #sc-game .scs-wd.scs-today { border-color:#5b8def; }
+      #sc-game .scs-wd.scs-past, #sc-game .scs-dc.scs-past { opacity:.5; }
+      #sc-game .scs-dc small { margin-right:5px; font-size:.85em; opacity:.7; }
+      #sc-game .scs-dc.scs-open { outline:2px solid #5b8def; outline-offset:1px; opacity:1; }
+      #sc-game .scs-crew .scs-open-row { margin:2px 10px 4px; padding:8px 0; border-top:1px dashed #2b3d63; align-items:flex-start; }
+      #sc-game .scs-open-row .scs-mark { align-self:center; }
+      #sc-game .scs-reset { border-style:dashed; color:#a7b4cc; }
       #sc-game .scs-ff { margin-top:12px; display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
       #sc-game .scs-confirm { border:1px solid #7a5d1e; border-radius:10px; background:#241c0b; padding:10px 12px; }
       #sc-game .scs-confirm p { margin:0 0 4px; width:100%; color:#ffd166; font-size:13px; }
@@ -56679,7 +57054,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     questView = { tab: 'offers' };   // 의뢰판은 열 때마다 게시부터
     mapBgShown = { sheet: null, url: null, ask: null };
     mapUi = { cat: null, sel: null, sheet: null };   // 지도는 열 때마다 전체·고른 것 없이 · 지금 여기의 장부터
-    scheduleView = { confirm: false };               // 주간 일정은 경고 상자 닫힌 채로
+    scheduleView = { confirm: false, day: null };    // 주간 일정은 경고 상자 닫힌 채로
     castUi = { body: '', name: null, amount: 0, note: null };
     achUi = { ...achUi, group: null, pick: null };
     applyGameCss();
@@ -56770,7 +57145,17 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
   /** 📅 본문 — 제목 아래 전부. 패널과 태블릿 앱(v1.31.0)이 같이 쓴다 */
   function scheduleBody(card, cfg, m, opts = {}) {
     // 사람별 배정 (v1.30.0) — 사람마다 이름·상태 한 줄, 담당 칩, 쉬는 날 칩
-    const crew = engine.crewPanel(schema, session.current);
+    const crew = engine.crewPanel(schema, session.current), week = engine.weekPanel(schema, session.current);
+    const make = (tag, className, textContent = '') => Object.assign(document.createElement(tag), { className, textContent });
+    if (week.length) {   // 요일 글 (v1.78.0) — 그날 요리와 명절을 보며 배정을 맞춘다
+      const strip = make('div', 'scs-week');
+      for (const d of week) {
+        const cell = make('div', `scs-wd${d.today ? ' scs-today' : ''}${d.past ? ' scs-past' : ''}`);
+        cell.append(make('b', '', d.day), make('span', '', d.text));
+        strip.appendChild(cell);
+      }
+      card.appendChild(strip);
+    }
     for (const c of crew) {
       const box = document.createElement('div');
       box.className = 'scs-crew';
@@ -56805,6 +57190,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
         row.appendChild(chips);
         box.appendChild(row);
       }
+      if (c.week) crewWeek(box, c, week);
       card.appendChild(box);
     }
     for (const d of crew.length || cfg.crew ? [] : m.days) {
@@ -56851,6 +57237,33 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     }
   }
 
+  /** 요일별 줄 (v1.78.0) — 요일마다 그날 하는 일. 누르면 그날 고를 것이 아래에 펼쳐지고, 고른 뒤에도 펼친 채라 다른 요일로 바로 넘어간다 */
+  function crewWeek(box, c, info) {
+    const make = (tag, className, textContent = '') => Object.assign(document.createElement(tag), { className, textContent });
+    const row = (name, cls = '') => { const r = make('div', `scs-day${cls}`), chips = make('div', 'scs-chips'); r.append(make('span', 'scs-name', name), chips); box.appendChild(r); return chips; };
+    const days = row('요일별'), open = c.week.find((d) => scheduleView.day === `${c.id}:${d.day}`);
+    for (const d of c.week) {
+      const chip = make('button', `scg-chip scs-dc${d.set ? ' scg-on' : ''}${d === open ? ' scs-open' : ''}${d.past ? ' scs-past' : ''}`);
+      chip.append(make('small', '', d.day), make('span', '', d.job));
+      chip.title = d.past ? '지난 요일이에요 — 바꾸면 다음 주부터예요' : d.set ? '이날만 따로 정했어요' : '담당과 쉬는 날을 따라요';
+      chip.onclick = () => { scheduleView.day = d === open ? null : `${c.id}:${d.day}`; gameNotice = null; renderGamePanel(); };
+      days.appendChild(chip);
+    }
+    if (c.week.some((d) => d.set)) {
+      const all = make('button', 'scg-chip scs-reset', '↺ 모두 담당대로');
+      all.onclick = () => onCrewPick(c, 'clear', null);
+      days.appendChild(all);
+    }
+    if (!open) return;
+    const chips = row(`${open.day}요일`, ' scs-open-row'), note = info.find((x) => x.day === open.day)?.text;
+    for (const opt of [null, ...c.job.options, c.restWord]) {
+      const chip = make('button', `scg-chip${(opt == null ? !open.set : open.set && opt === open.job) ? ' scg-on' : ''}`, opt ?? '담당대로');
+      chip.onclick = () => onCrewPick(c, 'day', opt, open.day);
+      chips.appendChild(chip);
+    }
+    if (note) chips.appendChild(make('span', 'scs-mark', note));
+  }
+
   async function onSchedulePick(day, value) {
     if (!session || !schema) return;
     if (turnBusy) { gameNotice = TURN_BUSY_MSG; renderGamePanel(); return; }   // v1.58.1 — 턴 중에 고르면 응답이 덮어 사라진다
@@ -56863,13 +57276,13 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     await commitPanelChanges(r.changes, '일정 변경');
   }
 
-  async function onCrewPick(c, kind, value) {
+  async function onCrewPick(c, kind, value, day = null) {
     if (!session || !schema) return;
     if (turnBusy) { gameNotice = TURN_BUSY_MSG; renderGamePanel(); return; }
     const varsById = Object.fromEntries((schema.vars || []).map((v) => [v.id, v]));
-    const r = scheduleMod.applyCrewPick(scheduleMod.scheduleConfig(schema), varsById, session.current.vars, c.id, kind, value);
+    const r = scheduleMod.applyCrewPick(scheduleMod.scheduleConfig(schema), varsById, session.current.vars, c.id, kind, value, day, scheduleWeekdays());
     if (r.error) { gameNotice = `⚠ ${r.error}`; renderGamePanel(); return; }
-    gameNotice = `✓ ${c.label} — ${kind === 'rest' ? '쉬는 날 ' : ''}${value}`;
+    gameNotice = `✓ ${c.label} — ${kind === 'clear' ? '모든 요일을 담당대로' : kind === 'day' ? `${day}요일 ${value ?? '담당대로'}` : `${kind === 'rest' ? '쉬는 날 ' : ''}${value}`}`;
     await commitPanelChanges(r.changes, '배정 변경');
   }
 
@@ -59311,6 +59724,184 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     catch {}
   }
 
+  // GitHub 업데이트 — 패널을 열면 로컬 표식만 읽는다. 확인할 때 받은 사본을 그대로 적용한다.
+  let syncGithubCard = null;
+  function bindGithubCard(download, clearFilePlan) {
+    const el = (key) => document.getElementById('sc-gh-' + key);
+    const address = el('url'), check = el('check'), apply = el('apply'), report = el('report');
+    const publish = el('export'), note = el('note'), result = el('result');
+    const changed = '봇이나 설정이 바뀌었어요. 현재 봇에서 다시 확인해 주세요.';
+    const expired = '확인 시간이 지났어요. [업데이트 확인]을 다시 눌러 주세요.';
+    let view, pending, timer;
+    function say(target, text, status = '') {
+      target.className = status ? 'status-' + status : '';
+      target.textContent = text;
+    }
+    function reset() {
+      clearTimeout(timer);
+      pending = null;
+      apply.hidden = el('cancel').hidden = true;
+      say(report, '');
+    }
+    function lock(on) {
+      check.disabled = publish.disabled = apply.disabled = address.disabled = note.disabled = on;
+    }
+    function guard() {
+      if (turnBusy) throw new Error(TURN_BUSY_MSG);
+      if (editorDiffersFromInstalled()) throw new Error('편집기에 적용하지 않은 작업본이 있어요. 편집 작업공간에서 먼저 정리해 주세요.');
+    }
+    function ensure(char) {
+      if (!char?.chaId || !charKey || !charKey.startsWith(char.chaId + ':') || panelStatus.state !== 'ok')
+        throw new Error('이 봇의 심코어를 먼저 불러오세요. 처음 설치할 때는 [번들 넣기]를 써 주세요.');
+    }
+    const snapshot = (char) => JSON.stringify([char.globalLore, char.customscript || []]);
+    function assertSame(p, char) {
+      guard();
+      if (view !== p.view || char?.chaId !== p.id || charKey !== p.key || address.value !== p.input || snapshot(char) !== p.snapshot)
+        throw new Error(changed);
+      if (p.until && Date.now() > p.until) throw new Error(expired);
+    }
+    // 쓰기를 거부하고도 성공을 돌려주는 환경, 직후 잠깐 옛 값을 읽는 환경 양쪽을 다룬다.
+    async function verify(written) {
+      const wanted = snapshot(written);
+      for (let i = 0; i <= 3; i++) {
+        if (i) await new Promise(resolve => setTimeout(resolve, 350));
+        const c = await Risuai.getCharacter();
+        if (c?.chaId !== written.chaId) throw new Error('캐릭터가 바뀌어 결과를 확인하지 못했어요. 원래 카드에서 확인해 주세요.');
+        if (snapshot(c) === wanted) return;
+      }
+      throw new Error('카드에서 새 번들을 확인하지 못했어요. 쓰기 권한과 [교체 되돌리기]를 확인해 주세요.');
+    }
+    function describe(source) {
+      el('version').textContent = source ? '설치됨 · r' + source.rev : '처음 연결';
+      el('source').textContent = source
+        ? '배포처 · ' + decodeURIComponent(source.url.split('/').slice(3, 5).join('/')) + '　·　' + source.id
+        : '신뢰하는 제작자의 파일만 확인하세요. 첫 적용 후 주소를 기억해요.';
+    }
+    el('cancel').onclick = reset;
+    address.oninput = () => { reset(); say(result, ''); };
+    check.onclick = async () => {
+      if (check.disabled) return;
+      reset();
+      if (turnBusyNote(report)) return;
+      const p = { view, key: charKey, input: address.value };
+      lock(true);
+      try {
+        guard();
+        const url = githubMod.rawUrl(p.input);
+        const char = await Risuai.getCharacter();
+        ensure(char);
+        const current = githubMod.sourceOf(githubMod.baseOf(char.globalLore).schema);
+        if (current && current.url !== url) throw new Error('연결한 배포처와 달라요. 주소가 바뀌었다면 새 파일을 확인하고 [번들 넣기]로 교체하세요.');
+        p.id = char.chaId;
+        p.snapshot = snapshot(char);
+        assertSame(p, char);
+        say(report, 'GitHub에서 번들을 확인하고 있어요…');
+        const data = await githubMod.fetchBundle(Risuai, url);
+        const bases = await bundleBases(char);
+        assertSame(p, await Risuai.getCharacter());
+        const plan = githubMod.prepare(char, data, url, validateSchema, bases[data?.id]);
+        const revs = (plan.prev ? '현재 r' + plan.prev : '첫 연결') + ' → 배포 r' + plan.data.rev;
+        if (plan.status !== 'new') {
+          say(report, revs + (plan.status === 'current' ? ' · 최신 버전이에요.' : ' · 설치된 버전이 더 높아요.'), 'ok');
+          return;
+        }
+        // 배포자가 쓴 내용은 자체 안내와 구분하고 HTML로 해석하지 않는다.
+        const line = (text, cls = '') => {
+          const node = document.createElement('div');
+          node.textContent = text;
+          node.className = cls;
+          report.appendChild(node);
+        };
+        say(report, '');
+        line(revs + '　·　' + plan.name, 'sc-gh-title');
+        line(url, 'sc-gh-meta');
+        line('번들 ID · ' + data.id + (plan.oldCrew || plan.newCrew ? '　·　배정 인원 ' + plan.oldCrew + '명 → ' + plan.newCrew + '명' : ''), 'sc-gh-meta');
+        if (typeof data.note === 'string' && data.note.trim()) {
+          line('제작자 변경 내역', 'sc-gh-label');
+          line(data.note.trim().slice(0, 1000), 'sc-gh-changes');
+        }
+        const regex = data.regex ? '정규식 전체 교체 (' + data.regex.length + '개)' : data.regexAdd?.length ? '정규식 ' + data.regexAdd.length + '개 추가·갱신' : '정규식 유지';
+        line('로어북 전체 교체 (' + data.lorebook.length + '개) · ' + regex, 'sc-gh-label status-warn');
+        if (Object.values(bases).some(b => b.format === 2)) line('기존 조각은 업데이트 후 다시 넣어야 할 수 있어요.');
+        line('직접 수정한 내용도 교체돼요. 자동 백업 후 적용합니다. 60초 안에 눌러 주세요.');
+        pending = { ...p, data: plan.data, until: Date.now() + 60000 };
+        apply.hidden = el('cancel').hidden = false;
+        timer = setTimeout(() => { reset(); say(report, expired, 'warn'); }, 60000);
+      } catch (e) {
+        if (p.view === view) say(report, '확인 실패 · ' + e.message, 'bad');
+      } finally { lock(false); }
+    };
+    apply.onclick = async () => {
+      if (apply.disabled || !pending) return;
+      const p = pending;
+      reset();
+      if (turnBusyNote(report)) return;
+      lock(true);
+      try {
+        clearFilePlan();
+        say(report, '기존 설정을 백업하고 적용하고 있어요…');
+        const r = await bundleWholeApply(p.data, { check: c => assertSame(p, c), verify });
+        if (r.ok) renderPanel();
+        if (p.key === charKey || p.view === view) report.innerHTML = r.html;
+      } catch (e) { say(report, '업데이트 실패 · ' + e.message, 'bad'); }
+      finally { lock(false); }
+    };
+    // 제작용 원본에는 배포 표식을 덮어쓰지 않는다. 지난 발행 주소는 이 카드의 내보내기 기록에서만 꺼낸다.
+    el('card').querySelector('details').ontoggle = async (ev) => {
+      if (!ev.target.open) return;
+      const start = view;
+      try {
+        const char = await Risuai.getCharacter();
+        ensure(char);
+        const prev = (await bundleRecipes(char, true)).find(r => r.kind === 'whole');
+        if (start !== view || !prev?.url) return;
+        const url = githubMod.rawUrl(prev.url);
+        if (!address.value && !address.disabled) address.value = url;
+        say(el('last'), '지난 배포 r' + prev.rev + ' · ' + url + ' (주소를 옮기면 기존 사용자는 새 파일을 직접 넣어야 해요.)');
+      } catch (e) { if (start === view) say(el('last'), e.message, 'warn'); }
+    };
+    publish.onclick = async () => {
+      if (publish.disabled || turnBusyNote(result)) return;
+      reset();
+      const start = view;
+      lock(true);
+      try {
+        guard();
+        const url = githubMod.rawUrl(address.value);
+        const char = await Risuai.getCharacter();
+        ensure(char);
+        if (view !== start) throw new Error(changed);
+        const r = await bundleExportWhole(char, { url, note: note.value });
+        if (r.error) throw new Error(r.error);
+        const now = await Risuai.getCharacter();
+        if (view !== start || now?.chaId !== char.chaId || snapshot(now) !== snapshot(char)) throw new Error(changed);
+        guard();
+        const filename = decodeURIComponent(url.split('/').pop()).replace(/[<>:"|?*]/g, '_');
+        download(r.data, filename);
+        say(el('last'), '최근 내보내기 r' + r.data.rev + ' · ' + url);
+        say(result, 'r' + r.data.rev + ' · ' + r.data.id + ' · ' + filename + '\n전체 로어북과 카드 정규식을 확인한 뒤 위 주소에 직접 올리세요. 봇과 저장소는 변경하지 않았어요.', 'ok');
+      } catch (e) { say(result, '내보내기 실패 · ' + e.message, 'bad'); }
+      finally { lock(false); }
+    };
+    return () => {
+      const meta = panelStatus.state === 'ok' && session ? baseSchema?.meta : null;
+      const key = JSON.stringify([charKey, meta?.bundleUpdate]);
+      if (view === key) return;
+      view = key;
+      reset();
+      address.value = note.value = '';
+      say(el('last'), '');
+      el('card').querySelector('details').open = false;
+      say(result, '');
+      try {
+        const source = githubMod.sourceOf({ meta });
+        describe(source);
+        if (source) address.value = source.url;
+      } catch (e) { describe(null); say(report, e.message, 'warn'); }
+    };
+  }
+
   function buildPanelSkeleton() {
     if (panelBuilt) return;
     panelBuilt = true;
@@ -59771,6 +60362,23 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
       #sc-root .sc-save-action .sc-card-desc { flex:1; }
       #sc-root .sc-save-action button { width:100%; margin-top:12px; }
       #sc-root .sc-option-card { margin-top:12px; }
+      #sc-root #sc-gh-card { overflow-wrap:anywhere; }
+      #sc-root #sc-gh-card .sc-card-head { align-items:center; flex-wrap:wrap; margin-bottom:8px; }
+      #sc-root #sc-gh-version { color:var(--sc-muted); font-size:12px; }
+      #sc-root #sc-gh-card .sc-gh-row { display:flex; flex-wrap:wrap; gap:8px; margin:5px 0 7px; }
+      #sc-root #sc-gh-url { flex:1 1 250px; min-width:0; width:100%; }
+      #sc-root #sc-gh-card button { flex:0 0 auto; max-width:100%; }
+      #sc-root #sc-gh-note { width:100%; min-width:0; resize:vertical; margin:5px 0; }
+      #sc-root #sc-gh-card details { margin-top:12px; border-top:1px solid var(--sc-line); padding-top:10px; }
+      #sc-root #sc-gh-card summary { cursor:pointer; font-size:13px; font-weight:600; }
+      #sc-root #sc-gh-card details label { display:block; font-size:13px; margin-top:8px; }
+      #sc-root #sc-gh-report:not(:empty), #sc-root #sc-gh-result:not(:empty) { white-space:pre-wrap; margin-top:10px; padding:10px; background:var(--sc-field); border-radius:4px; font-size:13px; line-height:1.6; }
+      #sc-root #sc-gh-card .sc-gh-title { color:var(--sc-text-strong); font-size:15px; font-weight:700; margin-bottom:4px; }
+      #sc-root #sc-gh-card .sc-gh-meta { color:var(--sc-muted); font-size:12px; }
+      #sc-root #sc-gh-card .sc-gh-label { margin-top:10px; font-weight:700; }
+      #sc-root #sc-gh-card .sc-gh-changes { padding:5px 10px; border-left:2px solid #5b8def; background:var(--sc-surface); margin-top:4px; }
+      #sc-root #sc-gh-report ~ button { margin:10px 5px 0 0; }
+      #sc-root #sc-gh-card button[hidden] { display:none; }
       @media (hover:hover) and (pointer:fine) {
         #sc-root button:hover:not(:disabled) { background:#2c343d !important; border-color:var(--sc-accent) !important; }
         #sc-root .sce .sce-feature-button:hover:not(:disabled) { background:transparent !important;
@@ -60087,6 +60695,30 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
               가져올 때 동봉된 스키마도 함께 복원</label>
             <p class="sc-card-desc">켜면 세이브의 변수·규칙·이벤트·액션까지 복원해요. 기존 스키마는 자동 백업되며
               편집 작업공간의 백업 복원으로 되돌릴 수 있어요. 끄면 현재 스키마를 유지하고 호환되는 변수값만 가져와요.</p>
+          </section>
+          <section class="sc-card sc-option-card" id="sc-gh-card">
+            <div class="sc-card-head">
+              <h3 class="sc-card-title">GitHub 봇 업데이트</h3>
+              <span id="sc-gh-version"></span>
+            </div>
+            <label for="sc-gh-url" class="sc-card-desc">공개 GitHub 번들 주소</label>
+            <div class="sc-gh-row">
+              <input id="sc-gh-url" type="url" spellcheck="false" autocomplete="off" maxlength="2048" placeholder="제작자가 안내한 .json 파일 주소">
+              <button id="sc-gh-check">업데이트 확인</button>
+            </div>
+            <p class="sc-card-desc" id="sc-gh-source"></p>
+            <div id="sc-gh-report" aria-live="polite"></div>
+            <button id="sc-gh-apply" class="primary" hidden>업데이트 적용</button>
+            <button id="sc-gh-cancel" hidden>취소</button>
+            <details>
+              <summary>제작자용 · GitHub 배포</summary>
+              <p class="sc-card-desc">위에 배포할 파일의 주소를 넣고, 내려받은 전체 번들을 직접 GitHub에 올려 주세요. 다음 판도 같은 카드에서 내보내 같은 주소의 파일을 교체하세요. 심코어에는 계정이나 토큰을 입력하지 마세요.</p>
+              <div class="sc-card-desc" id="sc-gh-last"></div>
+              <label for="sc-gh-note">변경 내용 (선택)</label>
+              <textarea id="sc-gh-note" rows="2" maxlength="1000" placeholder="받는 사람이 적용 전에 볼 내용"></textarea>
+              <button id="sc-gh-export">GitHub용 전체 번들 내보내기</button>
+              <div id="sc-gh-result" aria-live="polite"></div>
+            </details>
           </section>
           <section class="sc-card sc-option-card">
             <h3 class="sc-card-title">🧳 개조 번들 (배포 도구)</h3>
@@ -60681,6 +61313,10 @@ count(목록)  has(목록, "항목")</pre>
       renderPanel();
     };
 
+    syncGithubCard = bindGithubCard((data, file) => downloadJson(data, file), () => {
+      bundlePending = bundleHeld = null;
+      bundleRep().textContent = '';
+    });
     // ── 개조 번들 (v1.0.5) · 🧩 조각 (v1.25.0) ──
     const bundleRep = () => document.getElementById('sc-bundle-report');
     let bundlePending = null; // { data, kind: 'piece'|'whole', until, choices, fresh, restOpen }
@@ -61853,6 +62489,7 @@ count(목록)  has(목록, "항목")</pre>
 
   function renderPanel() {
     buildPanelSkeleton();
+    syncGithubCard?.();
     panelDrawn = session?.current ?? null; panelDrawnBusy = turnBusy;
     const st = document.getElementById('sc-status');
     const charName = String(panelStatus.charName || '').trim();

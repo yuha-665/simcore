@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>게임 구경 시안 — 휴게실 2인용 게임기</title>
+<style>
+:root{color-scheme:only dark;--ink:#f3f6ff;--dim:#a3b6dd;--line:#2c4988;--card:#152a5c;--accent:#9cc2ff;--chip:#1d3874}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:#060a18;color:var(--ink);font:15px/1.55 "Pretendard","Malgun Gothic","Apple SD Gothic Neo",sans-serif;display:grid;place-items:center;padding:14px}
+.pad{width:min(1080px,100%);padding:14px;border-radius:26px;background:linear-gradient(160deg,#121212,#242a32 30%,#303c4e 75%,#a9bbdb);box-shadow:0 0 0 1px #7f97c4,0 30px 80px #000a}
+.scr{border-radius:14px;background:linear-gradient(180deg,#10234f,#0b1939);overflow:hidden;box-shadow:inset 0 0 0 1px var(--line)}
+header{display:flex;align-items:center;gap:10px;padding:11px 16px;background:#0a1531;border-bottom:1px solid var(--line)}
+header h1{margin:0;font-size:17px;flex:1}
+button{font:inherit;color:inherit;cursor:pointer;border:1px solid var(--line);background:var(--chip);border-radius:10px;padding:8px 13px;min-height:40px}
+button:hover{border-color:var(--accent)}button:focus-visible{outline:3px solid #ffe08a;outline-offset:2px}
+button[aria-pressed=true]{background:#2f63c9;border-color:#9cc2ff;font-weight:700}
+.go{background:linear-gradient(#5c93ff,#2458cc);font-weight:800;font-size:17px;padding:12px 30px}
+main{padding:16px}
+h2{font-size:14px;color:var(--dim);margin:18px 0 8px;font-weight:600}main>h2:first-child{margin-top:0}
+.games{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.games button{padding:0;overflow:hidden;text-align:left;background:var(--card);border-radius:14px}
+.games canvas{display:block;width:100%;aspect-ratio:16/9;background:#050714}
+.games span{display:block;padding:9px 13px 12px;font-weight:400}.games b{display:block;font-size:16px}.games small{color:var(--dim);font-size:13px}.games [aria-pressed=true] small{color:#dbe7ff}
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:14px}.row{display:flex;flex-wrap:wrap;gap:7px}
+.foot{display:flex;justify-content:center;margin-top:20px}
+#tv{position:relative;background:#000}#tv canvas{display:block;width:100%;aspect-ratio:16/9}
+.ppl{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:12px 16px}
+.p{display:flex;align-items:center;gap:11px;min-width:0}.p:last-child{flex-direction:row-reverse;text-align:right}
+.face{flex:0 0 54px;height:54px;border-radius:50%;display:grid;place-items:center;font-size:29px;background:var(--card);border:3px solid var(--c)}
+.p b{display:block;font-size:14px}.p q{quotes:none;display:inline-block;color:#dfe9ff;min-height:23px}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;padding:0 16px 16px}
+.end{position:absolute;inset:0;display:grid;place-items:center;background:#050a1cc9;padding:16px}
+.end[hidden]{display:none}
+.end div{max-width:620px;text-align:center}.end h3{font-size:30px;margin:0 0 10px}.end p{margin:0 0 6px;color:var(--dim);font-size:13px}
+.end blockquote{margin:0 0 16px;padding:12px 16px;border-radius:12px;background:#0a1531;border:1px solid var(--line);text-align:left}
+@media (max-width:700px){body{padding:0;place-items:start stretch}.pad{padding:7px;border-radius:0;min-height:100vh}.games{grid-template-columns:1fr}.games button{display:grid;grid-template-columns:42% 1fr;align-items:center}.duo{grid-template-columns:1fr}main{padding:12px}.end h3{font-size:21px;margin:0 0 6px}.end blockquote{font-size:13px;padding:8px 11px;margin-bottom:9px}.end{padding:8px}.ppl{padding:10px}.face{flex-basis:44px;height:44px;font-size:23px}}
+</style>
+</head>
+<body>
+<div class="pad"><div class="scr">
+  <header><h1 id="ttl">🎮 휴게실 — 2인용 게임기</h1><button id="back" hidden>종목 고르기</button></header>
+  <main id="pick">
+    <h2>무슨 게임을 할까</h2><div class="games" id="games"></div>
+    <div class="duo"><section><h2>1P</h2><div class="row" id="p0"></div></section><section><h2>2P</h2><div class="row" id="p1"></div></section></div>
+    <div class="duo" id="fits"><section><h2>1P 함대 꾸미기</h2><div class="row" id="f0"></div></section><section><h2>2P 함대 꾸미기</h2><div class="row" id="f1"></div></section></div>
+    <div class="foot"><button class="go" id="go">구경하기</button></div>
+  </main>
+  <section id="live" hidden>
+    <div id="tv"><canvas id="cv"></canvas><div class="end" id="end" hidden><div><h3 id="won"></h3><p>이야기로 넘어가는 줄 (AI가 읽는 것)</p><blockquote id="line"></blockquote><button class="go" id="again">한 판 더</button></div></div></div>
+    <div class="ppl" id="ppl"></div>
+    <div class="ctl"><button data-x="1" aria-pressed="true">보통</button><button data-x="2" aria-pressed="false">두 배</button><button data-x="4" aria-pressed="false">네 배</button><button id="skip">결과만 보기</button><button id="snd" aria-pressed="true">소리</button></div>
+  </section>
+</div></div>
+<script src="게임-구경-시안.js"></script>
+<script src="게임-구경-시안-화면.js"></script>
+<script>
+// 색 · 머리 모양 · 실력(skill) · 겁 없음(nerve)은 시안용으로 대충 정한 것. 봇에 넣을 때 인물 파일에서 가져온다
+const CREW = [
+  { name: '아즈키', color: '#e46a8d', rgb: '255,120,160', hair: '#3a2b36', style: 'twin', suit: '#3b3550', trim: '#f4e3ea', skin: '#ffe0cf', skill: 0.5, nerve: 0.35 },
+  { name: '아쿠아', color: '#3fa9f5', rgb: '90,190,255', hair: '#7fd0ff', style: 'twin', suit: '#27417e', trim: '#ffd75e', skin: '#ffe3d3', skill: 0.35, nerve: 0.95, deco: '#3f7bff' },
+  { name: '반디', color: '#35b89a', rgb: '110,255,200', hair: '#dfe3e8', style: 'long', suit: '#2c4a52', trim: '#f2c75c', skin: '#ffe6d8', skill: 0.7, nerve: 0.45 },
+  { name: '카멜리아', color: '#d23b54', rgb: '255,90,110', hair: '#f1ecf0', style: 'pony', suit: '#2a1c2c', trim: '#1c1620', skin: '#ffe6dc', skill: 0.75, nerve: 0.8, deco: '#1b1420' },
+  { name: '마린', color: '#f2a93b', rgb: '255,200,100', hair: '#ffe08f', style: 'long', suit: '#384067', trim: '#ff8fb5', skin: '#ffdcc4', skill: 0.55, nerve: 0.75 },
+  { name: '푸리나', color: '#5b7cf0', rgb: '130,160,255', hair: '#cfe6ff', style: 'pony', suit: '#1f2c5c', trim: '#f4f6ff', skin: '#ffe8dc', skill: 0.45, nerve: 0.6, deco: '#26408f' },
+];
+const GAMES = [['fleet', '우주 함대전', '기함을 먼저 부수면 이긴다', 17, 9.5], ['race', '도로 경주', '세 바퀴, 위아래 두 화면', 5, 9], ['fight', '격투', '두 판을 먼저 따면 이긴다', 23, 5.2]];
+const FACE = { calm: '🙂', good: '😆', bad: '😖', tense: '😤', win: '🥳', lose: '😭' };
+const P = WatchPlay, $ = (id) => document.getElementById(id), pick = { game: 'fleet', who: [2, 3], fit: ['균형', '주포'] };
+let live = null, seed = (Date.now() % 1e6) | 0, speed = 1;
+const sides = () => pick.who.map((k, i) => ({ ...CREW[k], fit: pick.fit[i] }));
+const press = (box, on) => [...box.children].forEach((b) => b.setAttribute('aria-pressed', on(b)));
+GAMES.forEach(([id, name, note, s, at]) => { const b = document.createElement('button'); b.innerHTML = `<canvas></canvas><span><b>${name}</b><small>${note}</small></span>`; b.dataset.k = id; b.onclick = () => { pick.game = id; draw(); }; $('games').append(b); P.still(b.firstChild, { game: id, seed: s, at, sides: [{ ...CREW[2], fit: '균형' }, { ...CREW[3], fit: '주포' }] }); });
+for (const i of [0, 1]) { CREW.forEach((c, k) => { const b = document.createElement('button'); b.textContent = c.name; b.onclick = () => { if (pick.who[1 - i] === k) pick.who[1 - i] = pick.who[i]; pick.who[i] = k; draw(); }; $('p' + i).append(b); }); Object.keys(P.FITS).forEach((f) => { const b = document.createElement('button'); b.textContent = f; b.onclick = () => { pick.fit[i] = f; draw(); }; $('f' + i).append(b); }); }
+function draw() { press($('games'), (b) => b.dataset.k === pick.game); for (const i of [0, 1]) { press($('p' + i), (b) => b.textContent === CREW[pick.who[i]].name); press($('f' + i), (b) => b.textContent === pick.fit[i]); } $('fits').hidden = pick.game !== 'fleet'; $('fits').style.display = pick.game === 'fleet' ? '' : 'none'; }
+function say(i, mood, text) { const p = $('ppl').children[i]; p.querySelector('.face').textContent = FACE[mood]; p.querySelector('q').textContent = text; clearTimeout(p.t); if (mood !== 'win' && mood !== 'lose') p.t = setTimeout(() => { p.querySelector('.face').textContent = FACE.calm; p.querySelector('q').textContent = ''; }, 2600); }
+function start(n = seed = (seed * 48271 + 11) % 2147483647) {
+  live?.stop(); P.sound.wake(); const s = sides(), first = P.playOut(pick.game, n, s);
+  $('pick').hidden = true; $('live').hidden = false; $('back').hidden = false; $('end').hidden = true; $('ttl').textContent = `🎮 ${GAMES.find((g) => g[0] === pick.game)[1]} — ${s[0].name} 대 ${s[1].name}`;
+  $('ppl').innerHTML = s.map((c, i) => `<div class="p" style="--c:${c.color}"><span class="face">🙂</span><span><b>${i + 1}P ${c.name}</b><q></q></span></div>`).join('');
+  live = P.playLive($('cv'), { game: pick.game, seed: n, sides: s, onSay: say, onEnd: (w) => { $('won').textContent = `${s[w.win].name} 승리`; $('line').textContent = w.line(); $('end').hidden = false; window.same = w.line() === first.line; if (!window.same) console.error('미리 낸 결과와 다르다', first.line, w.line()); } }); live.speed(speed);
+}
+$('go').onclick = () => start(); $('again').onclick = () => start(); $('skip').onclick = () => live?.skip();
+$('back').onclick = () => { live?.stop(); $('pick').hidden = false; $('live').hidden = true; $('back').hidden = true; $('ttl').textContent = '🎮 휴게실 — 2인용 게임기'; };
+document.querySelectorAll('[data-x]').forEach((b) => { b.onclick = () => { speed = +b.dataset.x; live?.speed(speed); document.querySelectorAll('[data-x]').forEach((q) => q.setAttribute('aria-pressed', q === b)); }; });
+$('snd').onclick = () => { P.sound.on = !P.sound.on; $('snd').setAttribute('aria-pressed', P.sound.on); };
+draw();
+</script>
+</body>
+</html>

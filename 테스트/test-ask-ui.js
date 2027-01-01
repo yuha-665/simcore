@@ -9,7 +9,7 @@ let PG = swap(PAGE, 'updateControlStrip = async () => {}, ', '');
 PG = swap(PG, "'<div class=\"sim-status\" id=\"simst-' + i + '\">상태 ' + i + '</div>'", "Q('render').renderStatusHtml(schema, session.current, null, null, { includeStyle: true, uid: i })");
 PG = swap(PG, 'const Risuai = {', 'let STRIP = null; const Risuai = { alert: async (t) => { (window.ALERTS ||= []).push(t); }, setChatPanel: async (h) => { STRIP = h; }, ');
 PG = swap(PG, "if (h && h.kind === 'vn') { await vnOnHit(h); return h.op; }", "if (h && h.kind === 'choice') { if (!(vnFs && await castSkip(vnFs))) await onChoiceClick(h.idx); return 'choice' + h.idx; } if (h && h.kind === 'vn') { await vnOnHit(h); return h.op; }");
-PG = swap(PG, 'const humanCond =', `const aimView = async () => {}, inView = () => true, sameChat = () => true, syncControls = async () => { await updateControlStrip(); }; let auxRedo = null, auxRedoNote = null, swiped = false, sendChatDenied = false, sugClipboardBlocked = false, lastSugSig = '', sugCopied = -1;
+PG = swap(PG, 'const humanCond =', `const aimView = async () => {}, inView = () => true, sameChat = () => true, syncControls = async () => { await updateControlStrip(); }, greetLost = () => false; let auxRedo = null, auxRedoNote = null, swiped = false, sendChatDenied = false, sugClipboardBlocked = false, lastSugSig = '', sugCopied = -1;
   ${fnOf('async function updateControlStrip(')}\n  ${fnOf('async function onChoiceClick(')}\n  window.strip = () => STRIP; const humanCond =`);
 const R = [], J = JSON.stringify, ck = (n, ok, x = '') => R.push([!!ok, n, x]), out = process.argv[2], pics = process.argv[3];
 const EV = { id: 'feud', when: 'false', timeout: 3, notify: '앤과 비가 하나 남은 푸딩이 사라진 일로 아침부터 말을 안 한다. 부엌 문이 두 번 세게 닫혔다.', effects: [], choices: [

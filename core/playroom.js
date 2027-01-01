@@ -1,5 +1,5 @@
 'use strict';
-// 🎲 휴게실 놀이 시안 (2027-01-01) — 오목 · 체스 · 도둑잡기 · 포커 · 다트 · 당구. 같이 하거나 구경한다.
+// 🎲 놀이판의 여섯 놀이 (v1.79.0) — 오목 · 체스 · 도둑잡기 · 포커 · 다트 · 당구의 규칙. 같이 하거나 구경한다. 화면은 playroomview.js, 판을 여는 규칙은 arcade.js
 //
 //   게임 하나 = make(seed, ps) → g. ps = [{ name, me?, skill 실력, nerve 겁 없음, leak 얼굴에 드러남, bluff 거짓 표정 }] (0~1)
 //     g.turn 차례인 사람 · g.act(수) → 사건 목록 · g.think() 그 사람이 둘 수 · g.over · g.win · g.line() 이야기로 넘길 줄
@@ -166,7 +166,7 @@ function pool(seed, ps) {
   return g;
 }
 
-const GAMES = { omok: { make: omok, name: '오목', seats: [2, 2] }, chess: { make: chess, name: '체스', seats: [2, 2] }, thief: { make: thief, name: '도둑잡기', seats: [3, 6] }, poker: { make: poker, name: '포커', seats: [3, 6] }, darts: { make: darts, name: '다트', seats: [2, 4] }, pool: { make: pool, name: '당구', seats: [2, 2] } };
+const GAMES = { omok: { make: omok, name: '오목', seats: [2, 2] }, chess: { make: chess, name: '체스', seats: [2, 2] }, thief: { make: thief, name: '도둑잡기', seats: [2, 6] }, poker: { make: poker, name: '포커', seats: [2, 6] }, darts: { make: darts, name: '다트', seats: [2, 4] }, pool: { make: pool, name: '당구', seats: [2, 2] } };
 /** 화면 없이 끝까지 — 구경하는 판의 결과를 먼저 낼 때 */
 function playOut(id, seed, ps) { const g = GAMES[id].make(seed, ps.map((p) => ({ ...p, me: false }))); let n = 0; while (!g.over && n++ < 5000) g.act(g.think()); return g; }
 const api = { GAMES, ON, JOKER, RING, MM, RN, HANDS, ROUNDS, playOut, makeRng, dart, rate, handName, rank, kind, side, fromFen, moves, play, perft, TW, TH, BR, HOLES, group, roll, clamp, lerp, iga, eul, eun, PW, NI, BI, RO, QU, KI };

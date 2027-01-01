@@ -18,7 +18,7 @@
 //   ref 참조 형식 · writer 바꾸는 기능 · checkpoints 저장/되감기도 되는 효과 목록
 //   requiresChange 목표 달성에 먼저 필요한 값 · locals 템플릿 안에서만 쓰는 이름
 const apps = { only: 'apps' };
-const PANELS = [['schedule', '주간 일정'], ['map', '지도'], ['messenger', '톡방'], ['stream', '라이브 방송'], ['achievements', '업적'], ['calendar', '달력'], ['bonds', '관계'], ['letters', '받은 편지'], ['gazette', '주간 신문']];
+const PANELS = [['schedule', '주간 일정'], ['map', '지도'], ['messenger', '톡방'], ['stream', '라이브 방송'], ['achievements', '업적'], ['calendar', '달력'], ['bonds', '관계'], ['letters', '받은 편지'], ['gazette', '주간 신문'], ['arcade', '놀이판']];
 const GRADES = [['bronze', '동'], ['silver', '은'], ['gold', '금'], ['top', '최고 등급']];
 
 // 오래된 절은 이미 전용 편집기가 있다. tab은 그 편집기에서 표의 칸을 펼칠 곳.
@@ -322,6 +322,49 @@ const FIELDS = {
     { k: 'name', kind: 'text', need: true, label: '이름', help: 'AI가 보고 고르는 말이에요', ex: '항구' },
     { k: 'img', kind: 'asset', need: true, label: '그림', ex: 'bg.harbor.day' },
     { k: 'when', kind: 'expr', label: '쓰는 조건' },
+  ] },
+
+  // ── 놀이판 ──
+  arcade: { title: '놀이판', f: [
+    { k: 'on', kind: 'bool', need: true, label: '놀이판 켜기' },
+    { k: 'label', kind: 'text', label: '이름', def: '놀이판', ex: '휴게실' },
+    { k: 'when', kind: 'expr', label: '판이 열리는 때', help: '안 적으면 늘 열려 있어요', ex: 'game_on' },
+    { k: 'closed', kind: 'tpl', label: '닫힌 동안 보일 글', ex: '쉬는 날에 열려요' },
+    { k: 'key', kind: 'expr', label: '같은 날을 가르는 값', help: '이 값이 같은 동안은 같은 날의 판이에요. 날짜가 있는 봇은 elapsed를 적어요', ex: 'elapsed' },
+    { k: 'item', kind: 'tpl', label: '오늘 꺼낸 물건', help: '물건 이름이 나오게 적으면 그 물건의 종목만 열려요. 안 적으면 가진 물건이 다 열려요', ex: '{game_item}' },
+    { k: 'seats', kind: 'tpls', label: '오늘 앉은 사람', help: '한 줄에 한 사람이에요. 비는 줄은 빠져요. 안 적으면 놀 수 있는 사람이 모두 앉아요', ex: ['{game_a}', '{game_b}'] },
+    { k: 'invite', kind: 'expr', label: '나도 끼는 조건', help: '안 적으면 늘 낄 수 있어요', ex: 'game_invite' },
+    { k: 'uninvited', kind: 'tpl', label: '못 끼는 날의 까닭', ex: '오늘은 둘이서 노는 판이에요' },
+    { k: 'me', kind: 'tpl', label: '내 자리의 이름', def: '나', ex: '매니저' },
+    { k: 'stand', kind: 'num', def: 0.55, label: '대타의 솜씨', help: '0~1. 대타를 맡기면 이 솜씨로 대신 둬요' },
+    { k: 'table', kind: 'num', def: 4, label: '카드놀이의 자리 수', help: '2~6. 도둑잡기와 포커는 모자라는 자리를 사람 표에서 채워요' },
+    { k: 'result', writer: '놀이판', kind: 'var', of: ['text'], label: '결과를 적을 변수', help: '끝난 판의 한 줄이 여기에 적혀요. 지시문에서 읽어 이야기에 실어요' },
+    { k: 'tell', kind: 'tpl', label: '결과 아래 한 줄', ex: '이 줄이 다음 글에 실려요' },
+    { k: 'shelf', kind: 'rows', of: 'arcade.item', need: true, label: '물건' },
+    { k: 'people', kind: 'rows', of: 'arcade.person', label: '사람', help: '솜씨와 버릇, 얼굴 그림, 하는 말이에요. 안 적은 사람은 보통 솜씨로 나와요' },
+  ] },
+  'arcade.item': { title: '물건', f: [
+    { k: 'name', kind: 'text', need: true, label: '이름', ex: '트럼프' },
+    { k: 'icon', kind: 'icon', label: '그림', ex: '🃏' },
+    { k: 'when', kind: 'expr', label: '가진 조건', help: '안 적으면 늘 가진 것으로 봐요', ex: 'it_cards > 0' },
+    { k: 'games', kind: 'names', label: '이 물건으로 하는 종목', help: 'omok 오목 · chess 체스 · thief 도둑잡기 · poker 포커 · darts 다트 · pool 당구 · fleet 함대전 · race 경주 · fight 격투. 비우면 화면 없는 물건이에요', ex: ['thief', 'poker'] },
+    { k: 'note', kind: 'tpl', label: '화면이 없는 물건의 한 줄', ex: '화면 없이 이야기로만 놀아요' },
+  ] },
+  'arcade.person': { title: '사람', f: [
+    { k: 'name', kind: 'text', need: true, label: '이름', ex: '앤' },
+    { k: 'when', kind: 'expr', label: '빈자리에 앉을 수 있는 조건', ex: 'ann_in' },
+    { k: 'color', kind: 'text', label: '색', help: '여섯 자리 색이에요', ex: '#e46a8d' },
+    { k: 'skill', kind: 'num', def: 0.5, label: '솜씨', help: '0~1' },
+    { k: 'skills', kind: 'json', shape: '{ 종목: 0~1 }', label: '종목마다의 솜씨', help: '안 적은 종목은 솜씨 값을 써요', ex: { chess: 0.8, darts: 0.3 } },
+    { k: 'nerve', kind: 'num', def: 0.5, label: '겁 없음', help: '0~1. 높으면 크게 걸고 덤벼요' },
+    { k: 'leak', kind: 'num', def: 0.4, label: '얼굴에 드러남', help: '0~1. 높으면 패가 표정에 보여요' },
+    { k: 'bluff', kind: 'num', def: 0.2, label: '거짓 표정', help: '0~1. 높으면 표정으로 속여요' },
+    { k: 'fit', kind: 'pick', def: '균형', label: '함대', of: [['균형', '균형'], ['주포', '주포'], ['실드', '실드'], ['편대', '편대'], ['미사일', '미사일']] },
+    { k: 'look', kind: 'json', shape: '{ hair 머리 색, style twin·long·pony·short, suit 옷 색, trim 줄 색, skin 살색, deco 장식 색 }', label: '게임기 속 모습', help: '안 적으면 색에서 만들어요' },
+    { k: 'faces', kind: 'dict', label: '표정 그림', help: 'calm 평소 · think 생각 · hope 기대 · tense 긴장 · good 잘됨 · bad 꼬임 · win 이김 · lose 짐. 카드에 넣은 그림 이름을 적어요', ex: { calm: 'ann.default', good: 'ann.smile' } },
+    { k: 'x', kind: 'num', def: 50, label: '눈 자리 가로 %', help: '두 눈 사이가 그림의 왼쪽에서 몇 %인지' },
+    { k: 'y', kind: 'num', def: 22, label: '눈 자리 세로 %', help: '두 눈 사이가 그림의 위에서 몇 %인지' },
+    { k: 'lines', kind: 'dictNames', label: '하는 말', help: 'start 시작 · good 잘됐을 때 · bad 꼬였을 때 · win 이겼을 때 · lose 졌을 때 · joker 조커를 뽑았을 때', ex: { start: ['살살 해 줘.'], win: ['내가 이겼다!'] } },
   ] },
 
   // ── 결과 종이 ──
@@ -744,7 +787,7 @@ const FIELDS = {
 };
 
 /** 최상위 키 → 절. 여기 없는 최상위 키는 이 표가 안 본다 */
-const ROOTS = ['party', 'stream', 'achievements', 'papers', 'bonds', 'gazette', 'messenger', 'schedule', 'vn', 'time', 'assets',
+const ROOTS = ['party', 'stream', 'achievements', 'papers', 'bonds', 'gazette', 'arcade', 'messenger', 'schedule', 'vn', 'time', 'assets',
   ...Object.keys(FIELDS).filter(k => FIELDS[k].tab)];
 
 const isObj = (x) => x != null && typeof x === 'object' && !Array.isArray(x);

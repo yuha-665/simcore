@@ -119,6 +119,7 @@ setCharacter·globalLore 없음을 핀). 코어는 `core/bible.js`(순수 함수
 | `quest` | 의뢰판 (v1.7.9 — `TAB_SLICES.quest.keys = ['questBoard']`. 수락 목록·항목 형식·등급/보수 밴드·기한/게시 기간·보충 기준·수락/취소 효과("변수 = 식; …")·게시 지침·노출 조건·CSS. v1.9.28 번호 섹션 개편, 아래 `sce-board-*` 규약) |
 | `ach` | 업적 (v1.63.0 — 목록 · 알림 모양과 미리 보기 · 인물 · 보상 · 난이도 · 기록. 칸은 schema.md achievements 절) |
 | `papers` | 결과창 (v1.64.0 — 종이 목록과 미리 보기 · 이름과 소리. 칸은 schema.md papers 절) |
+| `arcade` | 놀이판 (v1.79.0 — 물건과 종목 · 열리는 때와 앉는 사람 · 결과를 적을 변수 · 사람(솜씨 · 버릇 · 얼굴 · 말). 칸은 schema.md arcade 절) |
 | `gazette` | 신문 (v1.74.0 — 제호와 나오는 날 · 편집국 지침과 거리 · 표와 꼭지 · 사진과 분량, 신문 미리 보기. 칸은 schema.md gazette 절) |
 | `bonds` | 관계 (v1.67.0 — 단계 · 사람(이름만 적으면 변수와 AI 허용까지 만든다) · 둘만의 장면과 카드 미리 보기(머리 위 아이콘 켜고 끄기 v1.68.0) · 이름과 머리말. 칸은 schema.md bonds 절) |
 | `map` | 지도 (v1.23.0, 여러 장 v1.26.0 — 아래 「[지도] 탭」, 칸은 schema.md map 절) |
@@ -160,6 +161,7 @@ setCharacter·globalLore 없음을 핀). 코어는 `core/bible.js`(순수 함수
 | `sheets` | 시트 | `sheets` | 통째 교체 (v1.27.0) — 일반 패치(SECTIONS) 미지원, 탭별 AI 요청서·기능 추가 카드 없음 |
 | `fronts` | 무대 뒤 | `fronts` | 통째 교체 (v1.12.0) — 문턱이 오름차순 사다리라 부분 교체가 어긋난다 |
 | `board` · `shop` · `msgr` · `quest` · `map` | 보드 · 상점 · 메신저 · 의뢰판 · 지도 | `board` · `shop`+`shops` · `messenger` · `questBoard` · `map` | 통째 교체 — css · guide · 좌표는 제작자 손값이라 요청서가 원문 보존을 못박는다 |
+| `arcade` | 놀이판 | `arcade` | 통째 교체 (v1.79.0) — 결과 변수와 그것을 읽는 지시문은 이 창구가 안 만든다고 요청서에 적는다 |
 | `ach` · `papers` · `bonds` · `gazette` | 업적 · 결과창 · 관계 · 신문 | `achievements` · `papers` · `bonds` · `gazette` | 통째 교체 (v1.63.0 ~ v1.74.0) — 업적의 `id`는 이룬 기록의 열쇠라 그대로 두라고 시킨다. 규격 글은 `core/spec.js`의 같은 이름 |
 | `time` | 시간 | `time` | 통째 교체 (v1.0 #7) — 요청서가 달력 전환 위험 경고 동봉. **일반 패치의 time 금지는 유지** |
 

@@ -229,6 +229,18 @@ const SPEC = {
     ],
     example: { gazette: { on: true, name: '주간 우유골', day: '월', desk: '골목의 작은 신문. 점잖은 글투로 사소한 일을 크게 적는다.', facts: ['{milk > 20 ? "우유 가게 선반이 꽉 찼다" : ""}'], topics: ['잃어버린 물건'], columns: [{ title: '살림 한마디', ask: '물건값과 날씨를 풀어 쓴다', every: true }, { title: '독자 편지', ask: '이웃이 보낸 짧은 편지' }], boards: [{ title: '이번 주 골목', rows: [{ label: '우유', value: '{milk}병' }] }] }, party: { tabs: [{ id: 'paper', label: '신문', icon: '📰', panel: 'gazette' }] } },
   },
+  arcade: {
+    title: '놀이판 (arcade)', roots: ['arcade'],
+    rules: [
+      '- 태블릿에서 여는 작은 게임입니다. 규칙과 화면은 플러그인에 있어 **AI를 부르지 않습니다** — 봇은 물건(`shelf`)과 그 물건으로 하는 종목(`games`)만 적습니다. 태블릿 봇에서만 보이니 `{ "panel": "arcade" }` 앱을 두세요.',
+      '- 종목: `omok` 오목 · `chess` 체스 · `thief` 도둑잡기 · `poker` 포커 · `darts` 다트 · `pool` 당구는 같이 하거나 대타를 맡기거나 구경합니다. `fleet` 함대전 · `race` 경주 · `fight` 격투는 저절로 겨룹니다. `games`를 비운 물건은 이름만 보입니다.',
+      '- 안 적으면 늘 열려 있고 `people`이 모두 앉습니다. 규칙이 그날의 판을 정하는 봇만 `when`(열리는 때) · `seats`(앉은 사람 이름이 나오는 글) · `invite`(유저도 끼나) · `key`(같은 날을 가르는 값, 보통 `elapsed`)를 적으세요.',
+      '- 결과를 이야기에 실으려면 글 변수를 `result`에 적고, `{변수} != ""`일 때 보여 주는 지시문과 `rules.onTurn`에서 비우는 줄을 같이 두세요. 이 변수는 `updater.allow`에 넣지 마세요.',
+      '- `people`에는 솜씨(`skill` 0~1) · 얼굴에 드러남(`leak`) · 거짓 표정(`bluff`)과 하는 말(`lines`: start · good · bad · win · lose · joker)을 성격대로 적으세요.',
+    ],
+    example: { vars: [{ id: 'play_line', label: '놀이 결과', type: 'text', init: '' }], arcade: { on: true, label: '놀이방', me: '나', result: 'play_line', shelf: [{ name: '체스판', icon: '♟️', games: ['chess', 'omok'] }, { name: '트럼프', icon: '🃏', games: ['thief', 'poker'] }], people: [{ name: '앤', skill: 0.6, leak: 0.7, lines: { start: ['살살 해 줘.'], win: ['내가 이겼다!'], lose: ['한 판 더!'] } }, { name: '벤', skill: 0.4, bluff: 0.6 }] },
+      directives: [{ id: 'play_told', when: 'play_line != ""', text: '[놀이 결과] {play_line} 이 결과대로 그린다.' }], rules: { onTurn: [{ set: 'play_line', expr: '""' }] }, party: { tabs: [{ id: 'play', label: '놀이방', icon: '🕹️', panel: 'arcade' }] } },
+  },
   calendar: {
     title: '한 해의 날 (calendar.marks의 새 칸)', roots: ['calendar'],
     rules: [

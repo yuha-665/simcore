@@ -101,4 +101,10 @@ FEAT.party.tabs.push({ id: 'cal', label: '달력', icon: '📅', panel: 'calenda
 FEAT.gazette = { on: true, name: '주간 우유골', motto: '골목 소식 {gold}', by: '이발소 2층', day: '월', when: 'gold >= 0', desk: '골목의 신문', facts: ['돈 {gold}'], topics: ['고양이', '간판', '솜씨'], columns: [{ title: '살림', ask: '값을 풀어 쓴다', every: true }, { title: '편지', ask: '이웃의 편지' }],
   boards: [{ title: '골목', look: 'strip', when: 'gold >= 0', rows: [{ label: '돈', value: '{gold}', note: '▲', tone: 'up', when: 'gold >= 0' }] }], photos: [{ name: '가게', img: 'bg.shop', when: 'gold >= 0' }], briefs: 2, ads: 1, keep: 4, tell: true };
 FEAT.party.tabs.push({ id: 'paper', label: '신문', icon: '📰', panel: 'gazette' });
+// 놀이판의 칸 전부 (v1.79.0)
+FEAT.vars = [...FEAT.vars, { id: 'play_line', label: '놀이 결과', type: 'text', init: '', quiet: true }];
+FEAT.arcade = { on: true, label: '놀이방', when: 'gold >= 0', closed: '문 닫음 {gold}', key: 'gold', item: '{gold >= 0 ? "체스판" : ""}', seats: ['앤', '{gold >= 0 ? "벤" : ""}'], invite: 'gold >= 0', uninvited: '둘이서 노는 판 {gold}', me: '손님', stand: 0.6, table: 3, result: 'play_line', tell: '다음 글에 실려요 {gold}',
+  shelf: [{ name: '체스판', icon: '♟️', when: 'gold >= 0', games: ['chess', 'omok', 'fleet'], note: '말이 하나 모자라다 {gold}' }, { name: '윷', note: '화면 없이' }],
+  people: [{ name: '앤', when: 'gold >= 0', color: '#e46a8d', skill: 0.6, skills: { chess: 0.8 }, nerve: 0.4, leak: 0.7, bluff: 0.1, fit: '주포', look: { hair: '#3a2b36', style: 'twin', suit: '#3b3550', trim: '#f4e3ea', skin: '#ffe0cf', deco: '#3f7bff' }, faces: { calm: 'ann.default', good: 'ann.smile' }, x: 51, y: 20, lines: { start: ['살살 해 줘.'], win: ['이겼다!'] } }, { name: '벤' }] };
+FEAT.party.tabs.push({ id: 'play', label: '놀이방', icon: '🕹️', panel: 'arcade' });
 module.exports = { MAIN, PLAIN, LIVE, FEAT };

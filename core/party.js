@@ -187,10 +187,11 @@ function partyView(schema, state, opts = {}) {
   // 앱 안의 탭 (v1.48.0) — 큰 앱이 숨으면 같이 숨는다
   if (apps && visible.some((t) => t.under)) { const on = new Set(visible.map((t) => t.id)); visible = visible.filter((t) => !t.under || on.has(t.under)); }
 
+  const play = apps && visible.some((t) => t.panel === 'arcade') ? require('./arcade') : null;   // 🕹️ 놀이판 앱 (v1.79.0) — 안 적으면 오늘의 판과, 아직 안 한 판이 있다는 숫자
   const news = apps && visible.some((t) => t.panel === 'gazette') ? require('./gazette') : null;   // 📰 신문 앱 (v1.74.0) — 안 적으면 안 읽은 새 호와 1면 제목
   const talk = apps && visible.some((t) => t.panel === 'messenger') ? require('./messenger') : null;   // 💬 톡방 앱 (v1.41.0) — 숫자와 밑글을 안 적으면 안 읽은 수와 마지막 말
   const viewTabs = visible.map((t) => {
-    const isTalk = talk && t.panel === 'messenger', isNews = news && t.panel === 'gazette';
+    const isTalk = talk && t.panel === 'messenger', isNews = news && t.panel === 'gazette', isPlay = play && t.panel === 'arcade';
     const rosterDef = t.roster ? byId[t.roster] : null;
     const rosterItems = rosterDef ? (state.vars[t.roster] ?? rosterDef.init ?? []) : null;
     const slots = t.slots.filter((s) => s?.showWhen == null || yes(s.showWhen, true)).map((s) => {   // showWhen (v1.40.0) — 못 읽는 조건은 보이는 쪽으로
@@ -245,7 +246,7 @@ function partyView(schema, state, opts = {}) {
       slots, actions, items,
       template: t.template, fab: t.fab,   // v0.89 — 렌더(HTML 치환)는 어댑터가 render 모듈로
       ...(apps ? {
-        icon: t.icon, name: t.label, sub: isTalk && t.sub == null ? talk.lastLine(state) : isNews && t.sub == null ? news.lastLine(schema, state) : say(t.sub), badge: isTalk && t.badge == null ? talk.unread(state) : isNews && t.badge == null ? news.unread(state) : t.badge != null ? Math.max(0, Math.floor(Number(val(t.badge, 0)) || 0)) : 0, view: t.view, panel: t.panel, ...(t.top ? { top: true } : {}), ...(t.actFirst ? { actFirst: true } : {}), ...(t.under ? { under: t.under } : {}), ...(t.page ? { page: t.page } : {}),
+        icon: t.icon, name: t.label, sub: isTalk && t.sub == null ? talk.lastLine(state) : isNews && t.sub == null ? news.lastLine(schema, state) : isPlay && t.sub == null ? play.lastLine(schema, state) : say(t.sub), badge: isTalk && t.badge == null ? talk.unread(state) : isNews && t.badge == null ? news.unread(state) : isPlay && t.badge == null ? play.unread(schema, state) : t.badge != null ? Math.max(0, Math.floor(Number(val(t.badge, 0)) || 0)) : 0, view: t.view, panel: t.panel, ...(t.top ? { top: true } : {}), ...(t.actFirst ? { actFirst: true } : {}), ...(t.under ? { under: t.under } : {}), ...(t.page ? { page: t.page } : {}),
         points: pointsDef ? { var: t.points, label: pointsDef.label ?? t.points, value: Number(state.vars[t.points] ?? pointsDef.init ?? 0), unit: String(pointsDef.format ?? '').replace('{v}', '').trim() } : null,
       } : {}),
     };

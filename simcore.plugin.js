@@ -1,7 +1,7 @@
 //@name simcore
 //@api 3.0
-//@version 1.77.1
-//@display-name SimCore (시뮬 엔진) v1.77.1 🎬 하루 마감 뒤의 배경과 시간
+//@version 1.78.0
+//@display-name SimCore (시뮬 엔진) v1.78.0 📅 요일마다 다른 일 맡기기
 //@arg aux_model_mode string auto=환경 자동 판별(기본, 권장) / aux=직접 호출 강제 / lua=루아 브리지 강제 / off=상태 자동갱신 끄기 · 비워 두면 지난 설정
 //@arg module_assets string off=모듈 에셋 안 읽음(기본, 빠름) / on=활성 모듈의 추가 에셋까지 읽음(이미지가 모듈에 사는 봇용, 느림) · 비워 두면 지난 설정
 //@link https://github.com/yuha-665/simcore-release SimCore 배포처
@@ -2257,6 +2257,7 @@ const FIELDS = {
     { k: 'crew', kind: 'rows', of: 'schedule.crew', label: '사람별 배정', help: '사람마다 담당 하나와 쉬는 날을 골라요. 요일 칸과 같이 못 써요' },
     { k: 'restDays', kind: 'dictNames', label: '쉬는 요일', help: '쉬는 날 변수의 값마다 어느 요일에 쉬는지 적어요', ex: { '2일': ['수', '토'] } },
     { k: 'restWord', kind: 'text', def: '휴식', label: '쉬는 날의 글' },
+    { k: 'dayInfo', kind: 'dict', ref: 'tpl', label: '요일 글', help: '배정 화면 맨 위에 요일마다 한 줄씩 보여 줘요. {변수}를 쓸 수 있어요. 사람별 배정에서만 보여요', ex: { 월: '{menu_mon}' } },
     { k: 'off', kind: 'expr', label: '다 같이 쉬는 날', help: '이 조건이 맞는 날은 정해 둔 요일이 아니어도 모두 쉬어요. 명절에 써요', ex: 'day_kind == "holiday"' },
     { k: 'settleDay', kind: 'weekday', label: '정산날', help: '이날에는 칸을 두지 않아요. 빨리 가기는 여기까지 가요' },
     { k: 'fastForward', kind: 'obj', of: 'schedule.fastForward', label: '빨리 가기' },
@@ -2266,6 +2267,7 @@ const FIELDS = {
     { k: 'label', kind: 'text', need: true, label: '이름' },
     { k: 'job', writer: '일정', kind: 'var', of: ['enum'], need: true, label: '담당 변수' },
     { k: 'rest', writer: '일정', kind: 'var', of: ['enum'], label: '쉬는 날 변수' },
+    { k: 'week', writer: '일정', kind: 'var', of: ['list'], label: '요일별 변수', help: '목록 변수를 적으면 요일마다 다른 일을 맡길 수 있어요. 바꾼 날만 담겨요' },
     { k: 'when', kind: 'expr', label: '있는 조건', help: '아직 안 온 사람은 거짓이에요' },
     { k: 'info', kind: 'tpl', label: '상태 글', ex: '컨디션 {condition}' },
   ] },
@@ -2822,6 +2824,8 @@ const SPEC = {
       '- `time`이 켜진 봇만 됩니다. **사람별 배정 `crew`** 또는 **요일 칸 `days`** 가운데 하나만 쓰세요. 사람이 둘 이상이면 `crew`가 낫습니다.',
       '- `crew[]`의 `job`(담당)과 `rest`(쉬는 날 수)는 각각 enum 변수입니다. 칸마다 다른 변수를 쓰고, `rest`의 값마다 `restDays`에 쉬는 요일을 빠짐없이 적으세요.',
       '- 식에서 `today_<crew의 id>`(그 사람의 오늘 일, 쉬는 날이면 `restWord`)와 `today_job`을 읽습니다. 하루 닫기의 생산 식이 이것을 봅니다.',
+      '- 요일마다 다른 일을 맡기려면 사람마다 빈 `list` 변수를 하나씩 만들어 `crew[].week`에 적으세요. 바꾼 날만 담기고, 나머지는 담당과 쉬는 날을 따릅니다. 식에서 `has(jobs_1, "우유")`는 정산날 다음 날 누가 우유를 맡았는가입니다.',
+      '- `dayInfo`(요일 → 글)는 배정 화면 맨 위에 요일마다 보입니다. 그날 요리나 날씨처럼 배정을 맞출 것을 적으세요.',
       '- 일정 변수를 `updater.allow`에 넣지 마세요 — 패널에서 고르는 값입니다.',
       '- `settleDay`는 정산하는 요일입니다. `fastForward`(빨리 가기)는 하루 닫기 액션과 `settleDay`가 있어야 하고, 그날까지 하루씩 닫으며 갑니다. `days`에는 정산날과 그 전날을 빼고 적으세요.',
       '- `stopWhen`에는 그냥 지나가면 안 되는 위기(먹을 것이 떨어짐)를, `stopLabel`에는 그 까닭을 사람 말로 적으세요. `report`는 날마다 보여 줄 변수 서너 개.',
@@ -3281,6 +3285,7 @@ function validateSchema(schema) {
   if (schema.schedule != null && typeof schema.schedule === 'object' && !Array.isArray(schema.schedule)) {
     allIds.add('today_job');
     if (Array.isArray(schema.schedule.crew)) for (const m of schema.schedule.crew) if (m && typeof m.id === 'string') allIds.add(`today_${m.id}`);   // 사람별 배정 (v1.30.0)
+    if (Array.isArray(schema.schedule.crew)) scheduleMod.workDays(schema.schedule, timeConfig(schema)?.weekdays).forEach((_, i) => allIds.add(`jobs_${i + 1}`));   // 그날 하는 일들 (v1.78.0)
   }
   if (tcfg && calMod.namesDays(schema)) for (const n of calMod.DAY_NAMES) allIds.add(n);   // 한 해의 날 (v1.65.0) — id가 있는 날이 하나라도 있으면
   for (const n of bondMod.exposedNames(schema)) allIds.add(n);   // 관계 단계 (v1.67.0) — bond_<id> · bond_ready · bond_ask
@@ -9470,6 +9475,7 @@ function scheduleConfig(schema) {
     restDays: isObj(s.restDays) ? s.restDays : {},
     restWord: str(s.restWord, '휴식'),
     off: str(s.off, null),   // 이 식이 참인 날은 다 같이 쉰다 — 명절 (v1.65.0). 정산날은 그대로
+    dayInfo: isObj(s.dayInfo) ? { ...s.dayInfo } : {},   // 배정 화면 맨 위의 요일 글 — 그날 요리 · 명절 (v1.78.0)
     ff,
   };
 }
@@ -9575,7 +9581,17 @@ function validateCrew(s, { wd, varsById, allowIds, exprIds, err, warn, checkExpr
       else if (d === s.settleDay) err(p, `정산날(${d})은 원래 쉬는 날이라 넣지 않아요`);
     }
   }
-  const word = str(s.restWord, '휴식');
+  if (s.dayInfo !== undefined) {
+    if (!isObj(s.dayInfo)) err('$.schedule.dayInfo', '요일 글은 { "월": "글" } 꼴이어야 해요');
+    else for (const [d, text] of Object.entries(s.dayInfo)) {
+      const p = `$.schedule.dayInfo.${d}`;
+      if (!wd.has(d)) err(p, `'${d}'는 요일 이름이 아니에요`);
+      else if (d === s.settleDay) warn(p, `정산날(${d})은 배정 화면에 안 나와요`);
+      if (typeof text !== 'string') err(p, '요일 글은 글이어야 해요');
+      else for (const x of text.matchAll(/\{([^{}]+)\}/g)) checkExpr(x[1], p, exprIds, err, { allowRand: false });
+    }
+  }
+  const word = str(s.restWord, '휴식'), workdays = [...wd].filter((d) => d !== s.settleDay).length;
   const ids = new Set(), used = new Map();
   s.crew.forEach((m, i) => {
     const p = `${C}[${i}]`;
@@ -9596,6 +9612,17 @@ function validateCrew(s, { wd, varsById, allowIds, exprIds, err, warn, checkExpr
       if (key === 'rest') for (const x of v.enum || []) if (!Object.prototype.hasOwnProperty.call(rd, x)) err(`${p}.rest`, `쉬는 날 값 '${x}'의 요일이 restDays에 없어요`);
       if (key === 'job' && (v.enum || []).includes(word)) warn(`${p}.job`, `담당 값 '${word}'이 쉬는 날 글(restWord)과 같아요 — 둘을 못 가린다`);
     }
+    if (m.week !== undefined) {   // 요일마다 바꾼 일 (v1.78.0)
+      const v = varsById?.[m.week];
+      if (!v) err(`${p}.week`, `없는 변수 '${m.week}'`);
+      else if (v.type !== 'list') err(`${p}.week`, `'${m.week}'는 list 변수여야 해요 — "수:꿀"처럼 바꾼 날만 담긴다`);
+      else {
+        if (used.has(m.week)) err(`${p}.week`, `'${m.week}'를 ${used.get(m.week)}에서도 썼어요 — 칸마다 다른 변수`);
+        used.set(m.week, `${m.label || m.id}`);
+        if (v.maxItems != null && v.maxItems < workdays) warn(`${p}.week`, `'${m.week}'의 maxItems(${v.maxItems})가 일하는 요일 수(${workdays})보다 작아요 — 넘친 날이 사라진다`);
+        if (allowIds && allowIds.has(m.week)) warn(`${p}.week`, `'${m.week}'를 보조가 고칠 수 있어요(updater.allow) — 배정은 패널에서 정하는 것`);
+      }
+    }
     if (m.when != null) checkExpr(m.when, `${p}.when`, exprIds, err, { allowRand: false });
     if (m.info != null) {
       if (typeof m.info !== 'string') err(`${p}.info`, '상태 글(info)은 글이어야 해요');
@@ -9605,9 +9632,17 @@ function validateCrew(s, { wd, varsById, allowIds, exprIds, err, warn, checkExpr
   });
 }
 
-/** 한 사람의 오늘 일 — 정산날이면 '', 쉬는 요일이면 쉬는 날 글. 있는 사람인지(when)는 부르는 쪽(엔진)이 본다 */
-function crewJob(cfg, m, vars, weekdayName) {
+/** 요일마다 바꾼 일 (v1.78.0) — "수:꿀"들이 담긴 목록을 { 수: '꿀' }로. 안 적은 날은 담당과 쉬는 날을 따른다 */
+function weekPlan(m, vars) {
+  const list = m?.week ? vars?.[m.week] : null;
+  return Object.fromEntries((Array.isArray(list) ? list : []).map((x) => { const s = String(x), i = s.indexOf(':'); return i > 0 ? [s.slice(0, i), s.slice(i + 1)] : null; }).filter(Boolean));
+}
+
+/** 한 사람이 그 요일에 하는 일 — 정산날이면 '', 쉬는 요일이면 쉬는 날 글. jobs = 지금 있는 일들(판이 바뀌어 없어진 일은 못 본 척). 있는 사람인지(when)는 부르는 쪽(엔진)이 본다 */
+function crewJob(cfg, m, vars, weekdayName, jobs = null) {
   if (!cfg || !m || weekdayName == null || weekdayName === cfg.settleDay) return '';
+  const own = weekPlan(m, vars)[weekdayName];
+  if (own && (own === cfg.restWord || !jobs || jobs.includes(own))) return own;
   const off = cfg.restDays[String(vars?.[m.rest])];
   if (Array.isArray(off) && off.includes(weekdayName)) return cfg.restWord;
   const v = vars?.[m.job];
@@ -9617,10 +9652,24 @@ function crewJob(cfg, m, vars, weekdayName) {
 /** 이은 글 — "아즈키 우유 · 카나타 휴식". 일이 없는 사람은 뺀다 */
 function crewLine(list) { return list.filter((x) => x.job).map((x) => `${x.label} ${x.job}`).join(' · '); }
 
-/** 배정 고르기 — 바뀔 변수만. 편성표와 달리 같은 일을 여럿이 맡을 수 있다 (남의 칸을 안 비운다) */
-function applyCrewPick(cfg, varsById, vars, id, kind, value) {
+/** 일하는 요일 — 정산날 다음 날부터. jobs_1 · jobs_2 …의 차례이기도 하다 */
+function workDays(cfg, weekdays) {
+  return [...(weekdays || [])].filter((d) => d !== cfg?.settleDay).sort((a, b) => weekPos(weekdays, cfg?.settleDay, a) - weekPos(weekdays, cfg?.settleDay, b));
+}
+
+/** 배정 고르기 — 바뀔 변수만. 편성표와 달리 같은 일을 여럿이 맡을 수 있다 (남의 칸을 안 비운다). kind 'day' = 그 요일만(value가 없으면 담당대로), 'clear' = 요일마다 바꾼 것을 모두 지운다 */
+function applyCrewPick(cfg, varsById, vars, id, kind, value, day = null, weekdays = null) {
   const m = (cfg?.crew || []).find((x) => x.id === id);
   if (!m) return { error: '배정할 사람이 없어요' };
+  if (kind === 'day' || kind === 'clear') {
+    if (!m.week || varsById?.[m.week]?.type !== 'list') return { error: '요일마다 정할 수 있는 사람이 아니에요' };
+    if (kind === 'clear') return { changes: { [m.week]: [] } };
+    if (!day || day === cfg.settleDay || (weekdays && !weekdays.includes(day))) return { error: `${day}은 정할 수 있는 요일이 아니에요` };
+    if (value != null && value !== cfg.restWord && !(varsById?.[m.job]?.enum || []).includes(value)) return { error: `'${value}'는 고를 수 없어요` };
+    const plan = weekPlan(m, vars);
+    if (value == null) delete plan[day]; else plan[day] = value;
+    return { changes: { [m.week]: Object.entries(plan).map(([d, x]) => `${d}:${x}`) } };
+  }
   const vid = kind === 'job' || kind === 'rest' ? m[kind] : null;
   const v = vid ? varsById?.[vid] : null;
   if (!v || v.type !== 'enum' || !Array.isArray(v.enum)) return { error: '고를 수 있는 칸이 아니에요' };
@@ -9741,7 +9790,7 @@ function scheduleButtonSpec(schema) {
 
 module.exports = {
   SCHEDULE_DEFAULTS, FF_DEFAULTS, FF_MAX_DAYS,
-  scheduleConfig, validateSchedule, todayJob, crewJob, crewLine, applyCrewPick, weekPos, isPastDay, canFastForward,
+  scheduleConfig, validateSchedule, todayJob, weekPlan, crewJob, crewLine, workDays, applyCrewPick, weekPos, isPastDay, canFastForward,
   applySchedulePick, panelModel, dayLine, headLine, stopLine, pauseGuideLine, scheduleButtonSpec,
 };
 
@@ -19866,9 +19915,10 @@ function makeLookup(schema, vars) {
     if (dayMemo === undefined || dayEpoch !== vars[EPOCH_KEY]) { dayBusy = true; dayEpoch = vars[EPOCH_KEY]; try { dayMemo = calendarMod.dayValues(schema, vars, lookup); } finally { dayBusy = false; } }
     return dayMemo?.[name];
   };
+  const jobsOf = (m) => (schema.vars || []).find((v) => v.id === m.job)?.enum || null;
   const crewToday = (m) => {
     if (m.when && !truthy(evaluate(m.when, lookup, null))) return '';
-    const job = scheduleMod.crewJob(crewCfg(), m, vars, tcfg ? weekdayOf(tcfg, vars[EPOCH_KEY]) : null);
+    const job = scheduleMod.crewJob(crewCfg(), m, vars, tcfg ? weekdayOf(tcfg, vars[EPOCH_KEY]) : null, jobsOf(m));
     return job && crewCfg().off && truthy(evaluate(crewCfg().off, lookup, null)) ? crewCfg().restWord : job;   // 명절 (v1.65.0)
   };
   const lookup = (name) => {
@@ -19911,6 +19961,11 @@ function makeLookup(schema, vars) {
     if (typeof name === 'string' && name.startsWith('today_') && schema.schedule && !derivedOf(name)) {
       const m = crewCfg()?.crew.find((x) => `today_${x.id}` === name);
       if (m) return crewToday(m);
+    }
+    // 그날 하는 일들 (v1.78.0) — jobs_1 = 정산날 다음 날. 있는 사람의 일을 겹치지 않게, 쉬는 것은 뺀다
+    if (typeof name === 'string' && name.startsWith('jobs_') && tcfg && crewCfg() && !derivedOf(name)) {
+      const day = scheduleMod.workDays(crewCfg(), tcfg.weekdays)[Number(name.slice(5)) - 1];
+      if (day) return memo[name] ??= [...new Set(crewCfg().crew.filter((m) => !m.when || truthy(evaluate(m.when, lookup, null))).map((m) => scheduleMod.crewJob(crewCfg(), m, vars, day, jobsOf(m))))].filter((x) => x && x !== crewCfg().restWord);
     }
     if (schema.calendar && calendarMod.DAY_NAMES.includes(name) && !derivedOf(name)) { const v = dayVal(name); if (v !== undefined) return v; }
     if (schema.bonds && typeof name === 'string' && name.startsWith('bond_') && !derivedOf(name)) { const v = bondMod.lookName(schema, vars, lookup, name); if (v !== undefined) return v; }   // 관계 단계 (v1.67.0)
@@ -21942,11 +21997,37 @@ function stopWhy(schema, state, ff) {
   return String(renderTemplate(ff.stopLabel, makeLookup(schema, state.vars))).trim() || null;
 }
 
-/** 📅 패널의 사람 줄 (v1.30.0) — 지금 있는 사람만. off = 이번 주 쉬는 요일, info = 제작자 상태 글을 지금 값으로 */
+/** 막힌 까닭 (v1.78.0) — 조건이 `까닭변수 == ""` 하나뿐이면 그 변수가 곧 사람이 읽을 까닭이다. 아니면 null (부르는 쪽이 조건을 풀어 쓴다) */
+function lockReason(schema, state, when) {
+  const id = /^\s*([A-Za-z_]\w*)\s*==\s*(?:""|'')\s*$/.exec(String(when ?? ''))?.[1];
+  if (!id) return null;
+  try { const v = makeLookup(schema, state.vars)(id); return typeof v === 'string' && v.trim() ? v.trim() : null; } catch { return null; }
+}
+
+/** 일하는 요일마다 { day, past, today } — 배정 화면의 차례 */
+function weekRows(schema, state, cfg) {
+  const days = timeConfig(schema)?.weekdays || [], now = weekdayNow(schema, state.vars);
+  return scheduleMod.workDays(cfg, days).map((day) => ({ day, past: scheduleMod.isPastDay(days, cfg.settleDay, day, now), today: day === now }));
+}
+
+/** 📅 배정 화면 맨 위의 요일 글 (schedule.dayInfo v1.78.0) — 안 적은 봇은 빈 배열 */
+function weekPanel(schema, state) {
+  const cfg = scheduleMod.scheduleConfig(schema);
+  if (!cfg?.crew?.length || !Object.keys(cfg.dayInfo).length) return [];
+  const lk = makeLookup(schema, state.vars);
+  return weekRows(schema, state, cfg).map(({ day, ...x }) => ({ day, text: cfg.dayInfo[day] ? String(renderTemplate(cfg.dayInfo[day], lk)).trim() : '', ...x }));
+}
+
+/** 📅 패널의 사람 줄 (v1.30.0) — 지금 있는 사람만. off = 이번 주 쉬는 요일, info = 제작자 상태 글을 지금 값으로, week = 요일마다 하는 일(set = 그날만 바꿨다, v1.78.0) */
 function crewPanel(schema, state) {
   const cfg = scheduleMod.scheduleConfig(schema);
   if (!cfg?.crew?.length) return [];
-  const lk = makeLookup(schema, state.vars);
+  const lk = makeLookup(schema, state.vars), rows = weekRows(schema, state, cfg);
+  const weekOf = (m) => {
+    if (!m.week) return null;
+    const jobs = schema.vars.find((x) => x.id === m.job)?.enum || [], plan = scheduleMod.weekPlan(m, state.vars);
+    return rows.map(({ day, ...x }) => { const job = scheduleMod.crewJob(cfg, m, state.vars, day, jobs); return { day, job, set: plan[day] === job, ...x }; });
+  };
   const cell = (vid) => {
     const v = schema.vars.find((x) => x.id === vid);
     return v ? { value: String(state.vars[vid] ?? v.init ?? ''), options: [...(v.enum || [])] } : null;
@@ -21954,7 +22035,7 @@ function crewPanel(schema, state) {
   return cfg.crew.filter((m) => { if (!m.when) return true; try { return truthy(evaluate(m.when, lk, null)); } catch { return false; } })
     .map((m) => ({
       id: m.id, label: m.label, job: cell(m.job), rest: cell(m.rest), today: lk(`today_${m.id}`),
-      off: cfg.restDays[String(state.vars[m.rest])] || [], info: m.info ? String(renderTemplate(m.info, lk)).trim() : '',
+      off: cfg.restDays[String(state.vars[m.rest])] || [], info: m.info ? String(renderTemplate(m.info, lk)).trim() : '', week: weekOf(m), restWord: cfg.restWord,
     }));
 }
 
@@ -23142,7 +23223,7 @@ module.exports = {
   frontIdleSchedule: (f) => frontMod.idleSchedule(frontMod.frontsConfig({ fronts: [f] })?.[0] || { stages: [] }), // 무대 뒤 (v1.12.0) — 편집기 "방치하면"
   sendPhase, outputPhase, earn, failLine, toggleAction, runInstant, castSend, noteDeed, noteHands, autoArmActions, actionAvailability, rollCheck, checkOdds, rollFightRound, findChoiceEvent, pendingChoiceEvent, pickChoice, offstageFired, dayCloseAction,
   dropThoughts, auxFailure, auxMissText,   // 보조가 답하지 못한 응답 (v1.58.0)
-  auxRequest, renderTemplate, crewPanel, quietIds, quoteSafe, listClockNow, dueClock, dueText, buildAuxPrompt, auxAllowList, auxOutputBudget, auxHasWork, actionGateOpen, parseAuxResponse, extractJsonObject, salvageTruncatedJson, formatHistory, applyChatCommands, commandSpecs,
+  auxRequest, renderTemplate, crewPanel, weekPanel, lockReason, quietIds, quoteSafe, listClockNow, dueClock, dueText, buildAuxPrompt, auxAllowList, auxOutputBudget, auxHasWork, actionGateOpen, parseAuxResponse, extractJsonObject, salvageTruncatedJson, formatHistory, applyChatCommands, commandSpecs,
   isSetupPending, applyPreset, setupPhase, buildSetupPrompt, parseSetupResponse,
   weekdayNow, armFastForward, closeDayAtSend, runFastForward, // 주간 일정 ⏩ 빨리 가기 (v1.28.0)
   DEFAULT_TEXT_MAXLEN, DEFAULT_LIST_MAX_ITEMS, DEFAULT_LIST_ITEM_MAXLEN,
@@ -26643,7 +26724,7 @@ function makeForms({ h, bindInput, bindArea, bindLines, bindSelect, bindCheck, s
     if (at === 'party.slot.choices') return E(o?.var);
     if (at === 'party.tab.actionInfo') return o?.actions || [];
     if (at === 'messenger.people') return [...new Set((S().messenger?.rooms || []).flatMap((r) => (r?.members || []).map((m) => m?.name ?? m)).filter((x) => typeof x === 'string'))];
-    if (at === 'schedule.days') return weekdays().filter((d) => d !== S().schedule?.settleDay);
+    if (at === 'schedule.days' || at === 'schedule.dayInfo') return weekdays().filter((d) => d !== S().schedule?.settleDay);
     if (at === 'schedule.restDays') return [...new Set((S().schedule?.crew || []).flatMap((m) => byId(m?.rest)?.enum || []))];
     if (at === 'vn.names') return [...new Set((S().assets?.packs || []).flatMap((p) => p?.slots?.[0]?.values || []))];
     if (at === 'vn.bg.weather') return E(o?.weatherVar);
@@ -31412,7 +31493,7 @@ function patchIdDigest(schema) {
   if (schema.schedule && typeof schema.schedule === 'object' && !Array.isArray(schema.schedule)) {
     const sdays = schema.schedule.days && typeof schema.schedule.days === 'object' ? schema.schedule.days : {};
     const screw = Array.isArray(schema.schedule.crew) ? schema.schedule.crew.filter((m) => m && typeof m === 'object') : [];
-    const dayVars = [...new Set([...Object.values(sdays), ...screw.flatMap((m) => [m.job, m.rest])].filter((v) => typeof v === 'string' && v))];
+    const dayVars = [...new Set([...Object.values(sdays), ...screw.flatMap((m) => [m.job, m.rest, m.week])].filter((v) => typeof v === 'string' && v))];
     out.push('', '### 주간 일정 (schedule) — 패치로 못 다룹니다. 참조만 알아 두세요',
       `- 요일 칸 변수: ${dayVars.map((v) => `\`${v}\``).join(' ') || '(없음)'} — **remove 금지** (지우면 가져오기 정지)`,
       '- 조건식·자리표시자에서는 `today_job`(오늘 요일 칸의 값, 칸 없는 날·정산날은 빈 글)을 쓸 수 있습니다'
@@ -31510,7 +31591,7 @@ function featureDigestLines(s) {
   if (fmObj(s.checkpoint)) lines.push(`- **되감기**: ${brief(s.checkpoint, ['notify'])}`);
   if (fmObj(s.schedule)) {
     const sd = fmObj(s.schedule.days) ? s.schedule.days : {};
-    lines.push(`- **주간 일정**: ${brief(s.schedule)} — 오늘 칸은 \`today_job\`${held(...Object.values(sd), ...(Array.isArray(s.schedule.crew) ? s.schedule.crew.flatMap((m) => [m?.job, m?.rest]).filter(Boolean) : []))}`);
+    lines.push(`- **주간 일정**: ${brief(s.schedule)} — 오늘 칸은 \`today_job\`${held(...Object.values(sd), ...(Array.isArray(s.schedule.crew) ? s.schedule.crew.flatMap((m) => [m?.job, m?.rest, m?.week]).filter(Boolean) : []))}`);
   }
   for (const lc of (Array.isArray(s.liveChoices) ? s.liveChoices.filter(fmObj) : fmObj(s.liveChoices) ? [s.liveChoices] : [])) lines.push(`- **보조 갈림길**: ${brief(lc)}`);
   if (fmObj(s.rules?.randomEvents?.gauge)) lines.push(`- **사건 게이지**: ${brief(s.rules.randomEvents.gauge)}${fmN(s.rules.randomEvents.streams) ? ` · 줄기 ${s.rules.randomEvents.streams.filter(fmObj).map((x) => `\`${x.id}\`${x.label ? `(${x.label})` : ''}`).join(' · ')}` : ''}`);
@@ -40245,11 +40326,11 @@ function createSchemaEditor(container, initialSchema, opts = {}) {
       const crew = Array.isArray(S.crew) ? S.crew.filter(isObjS) : null, hasDays = Object.keys(D).length > 0;
       // 배정 방식 (v1.53.0) — 둘을 같이 쓰면 오류라, 쓰던 쪽을 비워야 바꿀 수 있다 (말없이 지우지 않는다)
       const mode = bindSelect(crew ? 'crew' : 'days', [['days', '요일마다 할 일 하나'], ['crew', '사람마다 맡을 일과 쉬는 날']], (x) => {
-        if (x === 'crew') { delete S.days; S.crew = [{ id: 'p1', label: '이름', job: '' }]; } else { delete S.crew; delete S.restDays; delete S.restWord; delete S.off; S.days = {}; } rerender(); });
+        if (x === 'crew') { delete S.days; S.crew = [{ id: 'p1', label: '이름', job: '' }]; } else { delete S.crew; delete S.restDays; delete S.restWord; delete S.off; delete S.dayInfo; S.days = {}; } rerender(); });
       const stuck = crew ? crew.some((m) => m.job) : hasDays;
       if (stuck) mode.disabled = true;
       body.appendChild(sField('배정 방식', mode, stuck ? '지금 적은 것이 있어서 잠겼어요 — 바꾸려면 아래 칸을 먼저 비우세요.' : '사람이 둘 이상이면 사람마다 정하는 쪽이 편해요.'));
-      if (crew) body.appendChild(forms.form('schedule', forms.root(S), '$.schedule', { only: ['crew', 'restDays', 'restWord', 'off'] }));
+      if (crew) body.appendChild(forms.form('schedule', forms.root(S), '$.schedule', { only: ['crew', 'restDays', 'restWord', 'off', 'dayInfo'] }));
       if (!crew && !enums.length) {
         body.appendChild(h('div', { class: 'sce-hint' }, '고를 일 목록이 될 enum 변수가 없어요 — [변수] 탭에서 enum 변수(예: 우유·꿀·휴식)를 먼저 만드세요.'));
       }
@@ -52743,7 +52824,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
   let questView = { tab: 'offers' };                // 의뢰판 (v1.7.9): 'offers' 게시 | 'mine' 수주 중
   let mapBgShown = { sheet: null, url: null, ask: null };   // 지도 뒤에 지금 깔린 장소 배경 (v1.34.0)
   let mapUi = { cat: null, sel: null, sheet: null }; // 지도 (v1.23.0): 분류 거르기 · 고른 장소 열쇠 · 구경 중인 장(v1.26.0, null = 지금 여기를 따라간다)
-  let scheduleView = { confirm: false };             // 주간 일정 (v1.28.0): ⏩ 빨리 가기 경고 상자가 열렸나
+  let scheduleView = { confirm: false, day: null };  // 주간 일정 (v1.28.0): ⏩ 빨리 가기 경고 상자가 열렸나 · 펼친 요일 칸 '사람:요일' (v1.78.0)
   let questBusy = false;
   let achBorn = null;   // 업적 (v1.63.0): 방금 온 답 { p: 채팅의 저장소, n } — 그 글에서만 뜬다. 채팅을 떠나거나 새로 고치면 지난 것이 또 터지지 않게 비운다. ⚠ 첫 로드가 읽으니 여기 있어야 한다
   let achUi = { group: null, list: false, pick: null, fresh: [] }, achBook = { cha: null, map: {} }, achQueue = [], achRun = null;   // 업적 앱에서 고른 것 · 다른 채팅 기록 · 패널 위에 띄울 차례
@@ -56502,7 +56583,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
         armed: !!session.current.meta.armed[a.id],
         disabled: !avail.ok,
         reason: !avail.ok && avail.reason === '조건 미충족' && a.when
-          ? `조건 미충족 — ${humanCond(a.when)}` : (avail.reason ?? ''),
+          ? engine.lockReason(schema, session.current, a.when) ?? `조건 미충족 — ${humanCond(a.when)}` : (avail.reason ?? ''),   // 봇이 까닭을 글로 적어 두는 조건(why == "")이면 그 글을 그대로 (v1.78.0)
       };
     });
   }
@@ -56612,7 +56693,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
       const label = def?.label ?? actionId;
       // 이유가 '조건 미충족'뿐이면 조건을 사람 말로 풀어 붙인다 (v0.85.3)
       const why = r.blocked === '조건 미충족' && def?.when
-        ? `조건 미충족 — ${humanCond(def.when)}` : r.blocked;
+        ? engine.lockReason(schema, session.current, def.when) ?? `조건 미충족 — ${humanCond(def.when)}` : r.blocked;
       // 규칙 #6 — 게임 패널이 떠 있는 동안 호스트 알림(Risuai.alert)은 우리 전체화면 iframe
       // **뒤에** 떠서 문구가 안 보이고 닫을 수도 없다 (실사고: 패널의 잠긴 액션 클릭).
       // 패널이 보이면 패널 안 공지줄(gameNotice)로, 아니면 기존대로 호스트 알림으로.
@@ -56707,6 +56788,22 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
       #sc-game .scs-name { flex:0 0 auto; min-width:56px; color:#9db8e8; font-size:12.5px; }
       #sc-game .scs-chips { display:flex; flex-wrap:wrap; gap:6px; }
       #sc-game .scs-mark { color:#5d6b87; font-size:12px; }
+      /* 요일 글과 요일별 칸 (v1.78.0) */
+      #sc-game .scs-week { display:grid; grid-template-columns:repeat(auto-fit,minmax(118px,1fr)); gap:6px; padding:6px 10px 8px; }
+      #sc-game .scs-wd { display:flex; gap:7px; align-items:baseline; min-width:0; padding:6px 9px; border:1px solid #2b3d63; border-radius:8px; font-size:12px; line-height:1.4; color:#a7b4cc; }
+      #sc-game .sct .scs-week { padding:0 0 9px; }
+      #sc-game .sct .scs-wd { font-size:13px; background:var(--sct-card); border-color:var(--sct-line); color:var(--sct-dim); }
+      #sc-game .sct .scs-wd.scs-today { border-color:var(--sct-accent); }
+      #sc-game .scs-wd b { flex:0 0 auto; color:#dfe7f5; }
+      #sc-game .sct .scs-wd b { color:var(--sct-ink); }
+      #sc-game .scs-wd span { min-width:0; overflow-wrap:anywhere; }
+      #sc-game .scs-wd.scs-today { border-color:#5b8def; }
+      #sc-game .scs-wd.scs-past, #sc-game .scs-dc.scs-past { opacity:.5; }
+      #sc-game .scs-dc small { margin-right:5px; font-size:.85em; opacity:.7; }
+      #sc-game .scs-dc.scs-open { outline:2px solid #5b8def; outline-offset:1px; opacity:1; }
+      #sc-game .scs-crew .scs-open-row { margin:2px 10px 4px; padding:8px 0; border-top:1px dashed #2b3d63; align-items:flex-start; }
+      #sc-game .scs-open-row .scs-mark { align-self:center; }
+      #sc-game .scs-reset { border-style:dashed; color:#a7b4cc; }
       #sc-game .scs-ff { margin-top:12px; display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
       #sc-game .scs-confirm { border:1px solid #7a5d1e; border-radius:10px; background:#241c0b; padding:10px 12px; }
       #sc-game .scs-confirm p { margin:0 0 4px; width:100%; color:#ffd166; font-size:13px; }
@@ -56957,7 +57054,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     questView = { tab: 'offers' };   // 의뢰판은 열 때마다 게시부터
     mapBgShown = { sheet: null, url: null, ask: null };
     mapUi = { cat: null, sel: null, sheet: null };   // 지도는 열 때마다 전체·고른 것 없이 · 지금 여기의 장부터
-    scheduleView = { confirm: false };               // 주간 일정은 경고 상자 닫힌 채로
+    scheduleView = { confirm: false, day: null };    // 주간 일정은 경고 상자 닫힌 채로
     castUi = { body: '', name: null, amount: 0, note: null };
     achUi = { ...achUi, group: null, pick: null };
     applyGameCss();
@@ -57048,7 +57145,17 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
   /** 📅 본문 — 제목 아래 전부. 패널과 태블릿 앱(v1.31.0)이 같이 쓴다 */
   function scheduleBody(card, cfg, m, opts = {}) {
     // 사람별 배정 (v1.30.0) — 사람마다 이름·상태 한 줄, 담당 칩, 쉬는 날 칩
-    const crew = engine.crewPanel(schema, session.current);
+    const crew = engine.crewPanel(schema, session.current), week = engine.weekPanel(schema, session.current);
+    const make = (tag, className, textContent = '') => Object.assign(document.createElement(tag), { className, textContent });
+    if (week.length) {   // 요일 글 (v1.78.0) — 그날 요리와 명절을 보며 배정을 맞춘다
+      const strip = make('div', 'scs-week');
+      for (const d of week) {
+        const cell = make('div', `scs-wd${d.today ? ' scs-today' : ''}${d.past ? ' scs-past' : ''}`);
+        cell.append(make('b', '', d.day), make('span', '', d.text));
+        strip.appendChild(cell);
+      }
+      card.appendChild(strip);
+    }
     for (const c of crew) {
       const box = document.createElement('div');
       box.className = 'scs-crew';
@@ -57083,6 +57190,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
         row.appendChild(chips);
         box.appendChild(row);
       }
+      if (c.week) crewWeek(box, c, week);
       card.appendChild(box);
     }
     for (const d of crew.length || cfg.crew ? [] : m.days) {
@@ -57129,6 +57237,33 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     }
   }
 
+  /** 요일별 줄 (v1.78.0) — 요일마다 그날 하는 일. 누르면 그날 고를 것이 아래에 펼쳐지고, 고른 뒤에도 펼친 채라 다른 요일로 바로 넘어간다 */
+  function crewWeek(box, c, info) {
+    const make = (tag, className, textContent = '') => Object.assign(document.createElement(tag), { className, textContent });
+    const row = (name, cls = '') => { const r = make('div', `scs-day${cls}`), chips = make('div', 'scs-chips'); r.append(make('span', 'scs-name', name), chips); box.appendChild(r); return chips; };
+    const days = row('요일별'), open = c.week.find((d) => scheduleView.day === `${c.id}:${d.day}`);
+    for (const d of c.week) {
+      const chip = make('button', `scg-chip scs-dc${d.set ? ' scg-on' : ''}${d === open ? ' scs-open' : ''}${d.past ? ' scs-past' : ''}`);
+      chip.append(make('small', '', d.day), make('span', '', d.job));
+      chip.title = d.past ? '지난 요일이에요 — 바꾸면 다음 주부터예요' : d.set ? '이날만 따로 정했어요' : '담당과 쉬는 날을 따라요';
+      chip.onclick = () => { scheduleView.day = d === open ? null : `${c.id}:${d.day}`; gameNotice = null; renderGamePanel(); };
+      days.appendChild(chip);
+    }
+    if (c.week.some((d) => d.set)) {
+      const all = make('button', 'scg-chip scs-reset', '↺ 모두 담당대로');
+      all.onclick = () => onCrewPick(c, 'clear', null);
+      days.appendChild(all);
+    }
+    if (!open) return;
+    const chips = row(`${open.day}요일`, ' scs-open-row'), note = info.find((x) => x.day === open.day)?.text;
+    for (const opt of [null, ...c.job.options, c.restWord]) {
+      const chip = make('button', `scg-chip${(opt == null ? !open.set : open.set && opt === open.job) ? ' scg-on' : ''}`, opt ?? '담당대로');
+      chip.onclick = () => onCrewPick(c, 'day', opt, open.day);
+      chips.appendChild(chip);
+    }
+    if (note) chips.appendChild(make('span', 'scs-mark', note));
+  }
+
   async function onSchedulePick(day, value) {
     if (!session || !schema) return;
     if (turnBusy) { gameNotice = TURN_BUSY_MSG; renderGamePanel(); return; }   // v1.58.1 — 턴 중에 고르면 응답이 덮어 사라진다
@@ -57141,13 +57276,13 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     await commitPanelChanges(r.changes, '일정 변경');
   }
 
-  async function onCrewPick(c, kind, value) {
+  async function onCrewPick(c, kind, value, day = null) {
     if (!session || !schema) return;
     if (turnBusy) { gameNotice = TURN_BUSY_MSG; renderGamePanel(); return; }
     const varsById = Object.fromEntries((schema.vars || []).map((v) => [v.id, v]));
-    const r = scheduleMod.applyCrewPick(scheduleMod.scheduleConfig(schema), varsById, session.current.vars, c.id, kind, value);
+    const r = scheduleMod.applyCrewPick(scheduleMod.scheduleConfig(schema), varsById, session.current.vars, c.id, kind, value, day, scheduleWeekdays());
     if (r.error) { gameNotice = `⚠ ${r.error}`; renderGamePanel(); return; }
-    gameNotice = `✓ ${c.label} — ${kind === 'rest' ? '쉬는 날 ' : ''}${value}`;
+    gameNotice = `✓ ${c.label} — ${kind === 'clear' ? '모든 요일을 담당대로' : kind === 'day' ? `${day}요일 ${value ?? '담당대로'}` : `${kind === 'rest' ? '쉬는 날 ' : ''}${value}`}`;
     await commitPanelChanges(r.changes, '배정 변경');
   }
 

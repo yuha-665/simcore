@@ -623,11 +623,14 @@ int/float 라벨에 "계절 (0겨울 1봄 2여름 3가을)"처럼 **한 자리 �
 | `crew[]` | `{ id, label, job, rest?, when?, info? }` 최대 36 — `job`·`rest` = enum 변수(칸마다 다른 변수), `when` = 있는 사람인가(조건식), `info` = 패널 상태 글(`{식}`) |
 | `restDays` | `{ "2일": ["수", "토"] }` — `rest` 값마다 쉬는 요일. 값이 하나라도 빠지면 오류, 정산날은 못 넣는다 |
 | `restWord` | 쉬는 날 `today_<id>` 값 (기본 `휴식`) — 담당 값과 같으면 경고 |
+| `crew[].week` | (v1.78.0) **목록** 변수 — 요일마다 바꾼 일만 `"수:꿀"`로 담긴다(쉬는 날은 `"수:휴식"`). 안 담긴 날은 `job`과 `rest`. 없어진 일 · 모르는 요일은 무시, `maxItems`는 일하는 요일 수 이상. 적으면 패널에 요일 칸이 생긴다 |
+| `dayInfo` | (v1.78.0) `{ "월": "{menu_mon}" }` — 패널 맨 위와 펼친 요일에 보이는 글 |
 | `off` | (v1.65.0) 조건식 — 참인 날은 모두 `restWord`(정산날은 그대로). 명절: `"day_kind == \"holiday\""`. ⏩의 날 줄에는 그날의 이름도 붙는다(`[목 · 항해자의 날]`) |
 
-- 노출 이름: `today_<id>` = 그 사람의 오늘 일(정산날·`when` 거짓이면 빈 글), `today_job` = 모두 이은 글("아즈키 우유 · 카나타 휴식"). ⏩ 날 줄도 이 글.
+- 노출 이름: `today_<id>` = 그 사람의 오늘 일(정산날·`when` 거짓이면 빈 글), `today_job` = 모두 이은 글("아즈키 우유 · 카나타 휴식"). ⏩ 날 줄도 이 글. `jobs_1` … = 그날 맡긴 일들의 목록(정산날 다음 날이 1, 있는 사람만, 쉬는 것은 뺀다, v1.78.0) — `has(jobs_2, "꿀")`.
+- 생산 식은 담당 변수(`job`)가 아니라 `today_<id>`로 잰다 — 숙련도나 확률을 `job`으로 재면 요일별로 바꾼 날에 어긋난다.
 - 편성표(`party` 슬롯)로는 못 한다 — 칸 하나 = 인물 하나라 같은 일을 둘에게 맡기면 먼저 칸이 빈다.
-- 코어: `schedule.crewJob` · `crewLine` · `applyCrewPick` / `engine.crewPanel(schema, state)`(패널 재료). 편집기 카드는 이름만 보여 주고 고치기는 [JSON]. 시험 `테스트/test-crew.js`.
+- 코어: `schedule.crewJob` · `weekPlan` · `crewLine` · `applyCrewPick`(kind `job` · `rest` · `day` · `clear`) / `engine.crewPanel(schema, state)` · `weekPanel`(패널 재료). 편집기 카드는 이름만 보여 주고 고치기는 [JSON]. 시험 `테스트/test-crew.js`.
 
 요일마다 할 일을 고르는 한 주 계획(게임 패널 8호). **시간 체계(time) 위에서만 선다.** 설계 `docs/design-바이오로이드-타이쿤.md` §5, 코어 `core/schedule.js`(순수).
 

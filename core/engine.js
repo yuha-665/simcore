@@ -542,9 +542,10 @@ function makeLookup(schema, vars) {
     if (dayMemo === undefined || dayEpoch !== vars[EPOCH_KEY]) { dayBusy = true; dayEpoch = vars[EPOCH_KEY]; try { dayMemo = calendarMod.dayValues(schema, vars, lookup); } finally { dayBusy = false; } }
     return dayMemo?.[name];
   };
+  const jobsOf = (m) => (schema.vars || []).find((v) => v.id === m.job)?.enum || null;
   const crewToday = (m) => {
     if (m.when && !truthy(evaluate(m.when, lookup, null))) return '';
-    const job = scheduleMod.crewJob(crewCfg(), m, vars, tcfg ? weekdayOf(tcfg, vars[EPOCH_KEY]) : null);
+    const job = scheduleMod.crewJob(crewCfg(), m, vars, tcfg ? weekdayOf(tcfg, vars[EPOCH_KEY]) : null, jobsOf(m));
     return job && crewCfg().off && truthy(evaluate(crewCfg().off, lookup, null)) ? crewCfg().restWord : job;   // 명절 (v1.65.0)
   };
   const lookup = (name) => {
@@ -587,6 +588,11 @@ function makeLookup(schema, vars) {
     if (typeof name === 'string' && name.startsWith('today_') && schema.schedule && !derivedOf(name)) {
       const m = crewCfg()?.crew.find((x) => `today_${x.id}` === name);
       if (m) return crewToday(m);
+    }
+    // 그날 하는 일들 (v1.78.0) — jobs_1 = 정산날 다음 날. 있는 사람의 일을 겹치지 않게, 쉬는 것은 뺀다
+    if (typeof name === 'string' && name.startsWith('jobs_') && tcfg && crewCfg() && !derivedOf(name)) {
+      const day = scheduleMod.workDays(crewCfg(), tcfg.weekdays)[Number(name.slice(5)) - 1];
+      if (day) return memo[name] ??= [...new Set(crewCfg().crew.filter((m) => !m.when || truthy(evaluate(m.when, lookup, null))).map((m) => scheduleMod.crewJob(crewCfg(), m, vars, day, jobsOf(m))))].filter((x) => x && x !== crewCfg().restWord);
     }
     if (schema.calendar && calendarMod.DAY_NAMES.includes(name) && !derivedOf(name)) { const v = dayVal(name); if (v !== undefined) return v; }
     if (schema.bonds && typeof name === 'string' && name.startsWith('bond_') && !derivedOf(name)) { const v = bondMod.lookName(schema, vars, lookup, name); if (v !== undefined) return v; }   // 관계 단계 (v1.67.0)
@@ -2618,11 +2624,37 @@ function stopWhy(schema, state, ff) {
   return String(renderTemplate(ff.stopLabel, makeLookup(schema, state.vars))).trim() || null;
 }
 
-/** 📅 패널의 사람 줄 (v1.30.0) — 지금 있는 사람만. off = 이번 주 쉬는 요일, info = 제작자 상태 글을 지금 값으로 */
+/** 막힌 까닭 (v1.78.0) — 조건이 `까닭변수 == ""` 하나뿐이면 그 변수가 곧 사람이 읽을 까닭이다. 아니면 null (부르는 쪽이 조건을 풀어 쓴다) */
+function lockReason(schema, state, when) {
+  const id = /^\s*([A-Za-z_]\w*)\s*==\s*(?:""|'')\s*$/.exec(String(when ?? ''))?.[1];
+  if (!id) return null;
+  try { const v = makeLookup(schema, state.vars)(id); return typeof v === 'string' && v.trim() ? v.trim() : null; } catch { return null; }
+}
+
+/** 일하는 요일마다 { day, past, today } — 배정 화면의 차례 */
+function weekRows(schema, state, cfg) {
+  const days = timeConfig(schema)?.weekdays || [], now = weekdayNow(schema, state.vars);
+  return scheduleMod.workDays(cfg, days).map((day) => ({ day, past: scheduleMod.isPastDay(days, cfg.settleDay, day, now), today: day === now }));
+}
+
+/** 📅 배정 화면 맨 위의 요일 글 (schedule.dayInfo v1.78.0) — 안 적은 봇은 빈 배열 */
+function weekPanel(schema, state) {
+  const cfg = scheduleMod.scheduleConfig(schema);
+  if (!cfg?.crew?.length || !Object.keys(cfg.dayInfo).length) return [];
+  const lk = makeLookup(schema, state.vars);
+  return weekRows(schema, state, cfg).map(({ day, ...x }) => ({ day, text: cfg.dayInfo[day] ? String(renderTemplate(cfg.dayInfo[day], lk)).trim() : '', ...x }));
+}
+
+/** 📅 패널의 사람 줄 (v1.30.0) — 지금 있는 사람만. off = 이번 주 쉬는 요일, info = 제작자 상태 글을 지금 값으로, week = 요일마다 하는 일(set = 그날만 바꿨다, v1.78.0) */
 function crewPanel(schema, state) {
   const cfg = scheduleMod.scheduleConfig(schema);
   if (!cfg?.crew?.length) return [];
-  const lk = makeLookup(schema, state.vars);
+  const lk = makeLookup(schema, state.vars), rows = weekRows(schema, state, cfg);
+  const weekOf = (m) => {
+    if (!m.week) return null;
+    const jobs = schema.vars.find((x) => x.id === m.job)?.enum || [], plan = scheduleMod.weekPlan(m, state.vars);
+    return rows.map(({ day, ...x }) => { const job = scheduleMod.crewJob(cfg, m, state.vars, day, jobs); return { day, job, set: plan[day] === job, ...x }; });
+  };
   const cell = (vid) => {
     const v = schema.vars.find((x) => x.id === vid);
     return v ? { value: String(state.vars[vid] ?? v.init ?? ''), options: [...(v.enum || [])] } : null;
@@ -2630,7 +2662,7 @@ function crewPanel(schema, state) {
   return cfg.crew.filter((m) => { if (!m.when) return true; try { return truthy(evaluate(m.when, lk, null)); } catch { return false; } })
     .map((m) => ({
       id: m.id, label: m.label, job: cell(m.job), rest: cell(m.rest), today: lk(`today_${m.id}`),
-      off: cfg.restDays[String(state.vars[m.rest])] || [], info: m.info ? String(renderTemplate(m.info, lk)).trim() : '',
+      off: cfg.restDays[String(state.vars[m.rest])] || [], info: m.info ? String(renderTemplate(m.info, lk)).trim() : '', week: weekOf(m), restWord: cfg.restWord,
     }));
 }
 
@@ -3818,7 +3850,7 @@ module.exports = {
   frontIdleSchedule: (f) => frontMod.idleSchedule(frontMod.frontsConfig({ fronts: [f] })?.[0] || { stages: [] }), // 무대 뒤 (v1.12.0) — 편집기 "방치하면"
   sendPhase, outputPhase, earn, failLine, toggleAction, runInstant, castSend, noteDeed, noteHands, autoArmActions, actionAvailability, rollCheck, checkOdds, rollFightRound, findChoiceEvent, pendingChoiceEvent, pickChoice, offstageFired, dayCloseAction,
   dropThoughts, auxFailure, auxMissText,   // 보조가 답하지 못한 응답 (v1.58.0)
-  auxRequest, renderTemplate, crewPanel, quietIds, quoteSafe, listClockNow, dueClock, dueText, buildAuxPrompt, auxAllowList, auxOutputBudget, auxHasWork, actionGateOpen, parseAuxResponse, extractJsonObject, salvageTruncatedJson, formatHistory, applyChatCommands, commandSpecs,
+  auxRequest, renderTemplate, crewPanel, weekPanel, lockReason, quietIds, quoteSafe, listClockNow, dueClock, dueText, buildAuxPrompt, auxAllowList, auxOutputBudget, auxHasWork, actionGateOpen, parseAuxResponse, extractJsonObject, salvageTruncatedJson, formatHistory, applyChatCommands, commandSpecs,
   isSetupPending, applyPreset, setupPhase, buildSetupPrompt, parseSetupResponse,
   weekdayNow, armFastForward, closeDayAtSend, runFastForward, // 주간 일정 ⏩ 빨리 가기 (v1.28.0)
   DEFAULT_TEXT_MAXLEN, DEFAULT_LIST_MAX_ITEMS, DEFAULT_LIST_ITEM_MAXLEN,

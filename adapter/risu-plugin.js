@@ -1,7 +1,7 @@
 //@name simcore
 //@api 3.0
-//@version 1.77.1
-//@display-name SimCore (시뮬 엔진) v1.77.1 🎬 하루 마감 뒤의 배경과 시간
+//@version 1.78.0
+//@display-name SimCore (시뮬 엔진) v1.78.0 📅 요일마다 다른 일 맡기기
 //@arg aux_model_mode string auto=환경 자동 판별(기본, 권장) / aux=직접 호출 강제 / lua=루아 브리지 강제 / off=상태 자동갱신 끄기 · 비워 두면 지난 설정
 //@arg module_assets string off=모듈 에셋 안 읽음(기본, 빠름) / on=활성 모듈의 추가 에셋까지 읽음(이미지가 모듈에 사는 봇용, 느림) · 비워 두면 지난 설정
 //@link https://github.com/yuha-665/simcore-release SimCore 배포처
@@ -1775,7 +1775,7 @@
   let questView = { tab: 'offers' };                // 의뢰판 (v1.7.9): 'offers' 게시 | 'mine' 수주 중
   let mapBgShown = { sheet: null, url: null, ask: null };   // 지도 뒤에 지금 깔린 장소 배경 (v1.34.0)
   let mapUi = { cat: null, sel: null, sheet: null }; // 지도 (v1.23.0): 분류 거르기 · 고른 장소 열쇠 · 구경 중인 장(v1.26.0, null = 지금 여기를 따라간다)
-  let scheduleView = { confirm: false };             // 주간 일정 (v1.28.0): ⏩ 빨리 가기 경고 상자가 열렸나
+  let scheduleView = { confirm: false, day: null };  // 주간 일정 (v1.28.0): ⏩ 빨리 가기 경고 상자가 열렸나 · 펼친 요일 칸 '사람:요일' (v1.78.0)
   let questBusy = false;
   let achBorn = null;   // 업적 (v1.63.0): 방금 온 답 { p: 채팅의 저장소, n } — 그 글에서만 뜬다. 채팅을 떠나거나 새로 고치면 지난 것이 또 터지지 않게 비운다. ⚠ 첫 로드가 읽으니 여기 있어야 한다
   let achUi = { group: null, list: false, pick: null, fresh: [] }, achBook = { cha: null, map: {} }, achQueue = [], achRun = null;   // 업적 앱에서 고른 것 · 다른 채팅 기록 · 패널 위에 띄울 차례
@@ -5534,7 +5534,7 @@
         armed: !!session.current.meta.armed[a.id],
         disabled: !avail.ok,
         reason: !avail.ok && avail.reason === '조건 미충족' && a.when
-          ? `조건 미충족 — ${humanCond(a.when)}` : (avail.reason ?? ''),
+          ? engine.lockReason(schema, session.current, a.when) ?? `조건 미충족 — ${humanCond(a.when)}` : (avail.reason ?? ''),   // 봇이 까닭을 글로 적어 두는 조건(why == "")이면 그 글을 그대로 (v1.78.0)
       };
     });
   }
@@ -5644,7 +5644,7 @@
       const label = def?.label ?? actionId;
       // 이유가 '조건 미충족'뿐이면 조건을 사람 말로 풀어 붙인다 (v0.85.3)
       const why = r.blocked === '조건 미충족' && def?.when
-        ? `조건 미충족 — ${humanCond(def.when)}` : r.blocked;
+        ? engine.lockReason(schema, session.current, def.when) ?? `조건 미충족 — ${humanCond(def.when)}` : r.blocked;
       // 규칙 #6 — 게임 패널이 떠 있는 동안 호스트 알림(Risuai.alert)은 우리 전체화면 iframe
       // **뒤에** 떠서 문구가 안 보이고 닫을 수도 없다 (실사고: 패널의 잠긴 액션 클릭).
       // 패널이 보이면 패널 안 공지줄(gameNotice)로, 아니면 기존대로 호스트 알림으로.
@@ -5739,6 +5739,22 @@
       #sc-game .scs-name { flex:0 0 auto; min-width:56px; color:#9db8e8; font-size:12.5px; }
       #sc-game .scs-chips { display:flex; flex-wrap:wrap; gap:6px; }
       #sc-game .scs-mark { color:#5d6b87; font-size:12px; }
+      /* 요일 글과 요일별 칸 (v1.78.0) */
+      #sc-game .scs-week { display:grid; grid-template-columns:repeat(auto-fit,minmax(118px,1fr)); gap:6px; padding:6px 10px 8px; }
+      #sc-game .scs-wd { display:flex; gap:7px; align-items:baseline; min-width:0; padding:6px 9px; border:1px solid #2b3d63; border-radius:8px; font-size:12px; line-height:1.4; color:#a7b4cc; }
+      #sc-game .sct .scs-week { padding:0 0 9px; }
+      #sc-game .sct .scs-wd { font-size:13px; background:var(--sct-card); border-color:var(--sct-line); color:var(--sct-dim); }
+      #sc-game .sct .scs-wd.scs-today { border-color:var(--sct-accent); }
+      #sc-game .scs-wd b { flex:0 0 auto; color:#dfe7f5; }
+      #sc-game .sct .scs-wd b { color:var(--sct-ink); }
+      #sc-game .scs-wd span { min-width:0; overflow-wrap:anywhere; }
+      #sc-game .scs-wd.scs-today { border-color:#5b8def; }
+      #sc-game .scs-wd.scs-past, #sc-game .scs-dc.scs-past { opacity:.5; }
+      #sc-game .scs-dc small { margin-right:5px; font-size:.85em; opacity:.7; }
+      #sc-game .scs-dc.scs-open { outline:2px solid #5b8def; outline-offset:1px; opacity:1; }
+      #sc-game .scs-crew .scs-open-row { margin:2px 10px 4px; padding:8px 0; border-top:1px dashed #2b3d63; align-items:flex-start; }
+      #sc-game .scs-open-row .scs-mark { align-self:center; }
+      #sc-game .scs-reset { border-style:dashed; color:#a7b4cc; }
       #sc-game .scs-ff { margin-top:12px; display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
       #sc-game .scs-confirm { border:1px solid #7a5d1e; border-radius:10px; background:#241c0b; padding:10px 12px; }
       #sc-game .scs-confirm p { margin:0 0 4px; width:100%; color:#ffd166; font-size:13px; }
@@ -5989,7 +6005,7 @@
     questView = { tab: 'offers' };   // 의뢰판은 열 때마다 게시부터
     mapBgShown = { sheet: null, url: null, ask: null };
     mapUi = { cat: null, sel: null, sheet: null };   // 지도는 열 때마다 전체·고른 것 없이 · 지금 여기의 장부터
-    scheduleView = { confirm: false };               // 주간 일정은 경고 상자 닫힌 채로
+    scheduleView = { confirm: false, day: null };    // 주간 일정은 경고 상자 닫힌 채로
     castUi = { body: '', name: null, amount: 0, note: null };
     achUi = { ...achUi, group: null, pick: null };
     applyGameCss();
@@ -6080,7 +6096,17 @@
   /** 📅 본문 — 제목 아래 전부. 패널과 태블릿 앱(v1.31.0)이 같이 쓴다 */
   function scheduleBody(card, cfg, m, opts = {}) {
     // 사람별 배정 (v1.30.0) — 사람마다 이름·상태 한 줄, 담당 칩, 쉬는 날 칩
-    const crew = engine.crewPanel(schema, session.current);
+    const crew = engine.crewPanel(schema, session.current), week = engine.weekPanel(schema, session.current);
+    const make = (tag, className, textContent = '') => Object.assign(document.createElement(tag), { className, textContent });
+    if (week.length) {   // 요일 글 (v1.78.0) — 그날 요리와 명절을 보며 배정을 맞춘다
+      const strip = make('div', 'scs-week');
+      for (const d of week) {
+        const cell = make('div', `scs-wd${d.today ? ' scs-today' : ''}${d.past ? ' scs-past' : ''}`);
+        cell.append(make('b', '', d.day), make('span', '', d.text));
+        strip.appendChild(cell);
+      }
+      card.appendChild(strip);
+    }
     for (const c of crew) {
       const box = document.createElement('div');
       box.className = 'scs-crew';
@@ -6115,6 +6141,7 @@
         row.appendChild(chips);
         box.appendChild(row);
       }
+      if (c.week) crewWeek(box, c, week);
       card.appendChild(box);
     }
     for (const d of crew.length || cfg.crew ? [] : m.days) {
@@ -6161,6 +6188,33 @@
     }
   }
 
+  /** 요일별 줄 (v1.78.0) — 요일마다 그날 하는 일. 누르면 그날 고를 것이 아래에 펼쳐지고, 고른 뒤에도 펼친 채라 다른 요일로 바로 넘어간다 */
+  function crewWeek(box, c, info) {
+    const make = (tag, className, textContent = '') => Object.assign(document.createElement(tag), { className, textContent });
+    const row = (name, cls = '') => { const r = make('div', `scs-day${cls}`), chips = make('div', 'scs-chips'); r.append(make('span', 'scs-name', name), chips); box.appendChild(r); return chips; };
+    const days = row('요일별'), open = c.week.find((d) => scheduleView.day === `${c.id}:${d.day}`);
+    for (const d of c.week) {
+      const chip = make('button', `scg-chip scs-dc${d.set ? ' scg-on' : ''}${d === open ? ' scs-open' : ''}${d.past ? ' scs-past' : ''}`);
+      chip.append(make('small', '', d.day), make('span', '', d.job));
+      chip.title = d.past ? '지난 요일이에요 — 바꾸면 다음 주부터예요' : d.set ? '이날만 따로 정했어요' : '담당과 쉬는 날을 따라요';
+      chip.onclick = () => { scheduleView.day = d === open ? null : `${c.id}:${d.day}`; gameNotice = null; renderGamePanel(); };
+      days.appendChild(chip);
+    }
+    if (c.week.some((d) => d.set)) {
+      const all = make('button', 'scg-chip scs-reset', '↺ 모두 담당대로');
+      all.onclick = () => onCrewPick(c, 'clear', null);
+      days.appendChild(all);
+    }
+    if (!open) return;
+    const chips = row(`${open.day}요일`, ' scs-open-row'), note = info.find((x) => x.day === open.day)?.text;
+    for (const opt of [null, ...c.job.options, c.restWord]) {
+      const chip = make('button', `scg-chip${(opt == null ? !open.set : open.set && opt === open.job) ? ' scg-on' : ''}`, opt ?? '담당대로');
+      chip.onclick = () => onCrewPick(c, 'day', opt, open.day);
+      chips.appendChild(chip);
+    }
+    if (note) chips.appendChild(make('span', 'scs-mark', note));
+  }
+
   async function onSchedulePick(day, value) {
     if (!session || !schema) return;
     if (turnBusy) { gameNotice = TURN_BUSY_MSG; renderGamePanel(); return; }   // v1.58.1 — 턴 중에 고르면 응답이 덮어 사라진다
@@ -6173,13 +6227,13 @@
     await commitPanelChanges(r.changes, '일정 변경');
   }
 
-  async function onCrewPick(c, kind, value) {
+  async function onCrewPick(c, kind, value, day = null) {
     if (!session || !schema) return;
     if (turnBusy) { gameNotice = TURN_BUSY_MSG; renderGamePanel(); return; }
     const varsById = Object.fromEntries((schema.vars || []).map((v) => [v.id, v]));
-    const r = scheduleMod.applyCrewPick(scheduleMod.scheduleConfig(schema), varsById, session.current.vars, c.id, kind, value);
+    const r = scheduleMod.applyCrewPick(scheduleMod.scheduleConfig(schema), varsById, session.current.vars, c.id, kind, value, day, scheduleWeekdays());
     if (r.error) { gameNotice = `⚠ ${r.error}`; renderGamePanel(); return; }
-    gameNotice = `✓ ${c.label} — ${kind === 'rest' ? '쉬는 날 ' : ''}${value}`;
+    gameNotice = `✓ ${c.label} — ${kind === 'clear' ? '모든 요일을 담당대로' : kind === 'day' ? `${day}요일 ${value ?? '담당대로'}` : `${kind === 'rest' ? '쉬는 날 ' : ''}${value}`}`;
     await commitPanelChanges(r.changes, '배정 변경');
   }
 

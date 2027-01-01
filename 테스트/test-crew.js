@@ -91,6 +91,50 @@ ck('패널 재료 — 있는 사람만, 담당·쉬는 날·쉬는 요일·상�
   return [m.length === 1 && a.label === '아즈키' && a.job.value === '우유' && a.job.options.length === 3 && a.rest.value === '2일' && J(a.off) === J(['수', '토']) && a.today === '우유' && a.info === '컨디션 70', J(m)];
 });
 
+// ── 요일마다 바꾼 일 (crew[].week v1.78.0) ── 안 적은 날은 담당과 쉬는 날 그대로
+const WEEK = clone(BOT);
+WEEK.vars.push({ id: 'a_week', label: '아즈키 요일별', type: 'list', init: [], maxItems: 6 }, { id: 'menu', label: '식단', type: 'text', init: '꿀떡' });
+WEEK.schedule.crew[0].week = 'a_week'; WEEK.schedule.dayInfo = { 월: '{menu}', 금: '{fuel > 5 ? "꿀 +2" : ""}' };
+const wcfg = sch.scheduleConfig(WEEK), wby = Object.fromEntries(WEEK.vars.map((v) => [v.id, v])), plan = (...a) => fresh(WEEK, { a_week: a });
+const pickDay = (week, day, value) => sch.applyCrewPick(wcfg, wby, { ...fresh(WEEK).vars, a_week: week }, 'a', 'day', value, day, ['일', '월', '화', '수', '목', '금', '토']);
+ck('요일별 — 검증 오류 0 · 경고 0', () => { const v = validateSchema(WEEK); return [!v.errors.length && !v.warnings.length, J([v.errors.slice(0, 3), v.warnings.slice(0, 3)])]; });
+ck('요일별 — 적은 날만 그 일, 쉬는 요일에도 일하고 일하는 요일에도 쉰다. 정산날은 그대로', () => {
+  let s = plan('수:꿀', '금:휴식', '일:우유'); const a = [], b = [];
+  for (let i = 0; i < 7; i++) { a.push(look(WEEK, s, 'today_a')); b.push(look(WEEK, s, 'today_b')); s = nights(WEEK, s, 1); }
+  return [J(a) === J(['우유', '우유', '꿀', '우유', '휴식', '휴식', '']) && J(b) === J(['꿀', '꿀', '꿀', '휴식', '꿀', '꿀', '']), J([a, b])];
+});
+ck('요일별 — 다음 주에도 그대로', () => { const s = nights(WEEK, plan('월:농장'), 7); return [look(WEEK, s, 'weekday') === '월' && look(WEEK, s, 'today_a') === '농장', look(WEEK, s, 'today_a')]; });
+ck('★ 요일별 — ⏩ 한 번 = 🌙 여섯 번, 날 줄에도 그날의 일', () => {
+  const s = plan('화:꿀', '수:꿀', '토:우유'), f = turn(WEEK, s, { ff: true }), w = nights(WEEK, s, 6), g = (x) => [x.vars.milk, x.vars.honey, look(WEEK, x, 'weekday')];
+  return [J(g(f.state)) === J(g(w)) && J(g(w)) === J([40, 35, '일']) && f.send.promptBlock.includes('[화] 아즈키 꿀'), J([g(f.state), g(w)])];
+});
+ck('요일별 — 없어진 일 · 모르는 요일은 못 본 척', () => { const s = plan('월:낮잠', '달:꿀', '깨진글'); return [look(WEEK, s, 'today_a') === '우유', look(WEEK, s, 'today_a')]; });
+ck('요일별 — 명절(off)에는 다 같이 쉰다', () => { const q = clone(WEEK); q.schedule.off = 'fuel == 9'; return [look(q, plan('월:꿀'), 'today_a') === '휴식', look(q, plan('월:꿀'), 'today_a')]; });
+ck('요일별 — jobs_1 … : 그날 만드는 것들 (정산날 다음 날이 1, 쉬는 사람과 없는 사람은 뺀다)', () => {
+  const g = (vars) => { const s = fresh(WEEK, vars); return [1, 3, 4].map((k) => look(WEEK, s, `jobs_${k}`)); };
+  const a = g({ a_week: ['월:농장'] }), b = g({ b_in: false });
+  return [J(a) === J([['농장', '꿀'], ['꿀'], ['우유']]) && J(b) === J([['우유'], [], ['우유']]) && look(WEEK, fresh(WEEK), 'jobs_7') === undefined && look(BOT, fresh(), 'jobs_1') !== undefined, J([a, b])];
+});
+ck('요일별 고르기 — 한 날만 바뀌고, 비우면 담당대로, 전부 지우기', () => {
+  const a = pickDay(['월:꿀', '수:농장'], '수', '우유'), b = pickDay(['월:꿀', '수:농장'], '수', null), c = sch.applyCrewPick(wcfg, wby, { a_week: ['월:꿀'] }, 'a', 'clear'), d = pickDay([], '금', '휴식');
+  return [J(a.changes) === J({ a_week: ['월:꿀', '수:우유'] }) && J(b.changes) === J({ a_week: ['월:꿀'] }) && J(c.changes) === J({ a_week: [] }) && J(d.changes) === J({ a_week: ['금:휴식'] }), J([a, b, c, d])];
+});
+ck('요일별 고르기 — 없는 일 · 정산날 · 칸이 없는 사람은 거절', () => [!!pickDay([], '월', '낮잠').error && !!pickDay([], '일', '꿀').error && !!pickDay([], '달', '꿀').error && !!sch.applyCrewPick(wcfg, wby, {}, 'b', 'day', '꿀', '월').error, '']);
+ck('요일별 패널 재료 — 요일마다 하는 일 · 바꿨나 · 지났나, 요일 글은 지금 값으로', () => {
+  const s = nights(WEEK, plan('수:꿀'), 2), m = engine.crewPanel(WEEK, s), d = engine.weekPanel(WEEK, s);
+  return [J(m[0].week.map((x) => [x.day, x.job, x.set, x.past, x.today])) === J([['월', '우유', false, true, false], ['화', '우유', false, true, false], ['수', '꿀', true, false, true], ['목', '우유', false, false, false], ['금', '우유', false, false, false], ['토', '휴식', false, false, false]])
+    && m[1].week === null && J(d) === J([{ day: '월', text: '꿀떡', past: true, today: false }, { day: '화', text: '', past: true, today: false }, { day: '수', text: '', past: false, today: true }, { day: '목', text: '', past: false, today: false }, { day: '금', text: '꿀 +2', past: false, today: false }, { day: '토', text: '', past: false, today: false }]) && engine.weekPanel(BOT, fresh()).length === 0, J([m[0].week, d])];
+});
+for (const [name, f, word] of [['목록이 아닌 변수', (s) => { s.schedule.crew[0].week = 'a_job'; }, 'list'], ['없는 변수', (s) => { s.schedule.crew[0].week = 'zz'; }, 'zz'], ['요일 수보다 좁은 목록', (s) => { s.vars.find((v) => v.id === 'a_week').maxItems = 3; }, 'maxItems'], ['요일이 아닌 글', (s) => { s.schedule.dayInfo.달 = 'x'; }, '달'], ['요일 글의 오타', (s) => { s.schedule.dayInfo.월 = '{menuu}'; }, 'menuu']]) {
+  ck('요일별 검증 — ' + name, () => { const s = clone(WEEK); f(s); const v = validateSchema(s); return [[...v.errors, ...v.warnings].some((e) => J(e).includes(word)), J(v.errors.slice(0, 2))]; });
+}
+ck('요일별 — 진단이 "바꾸는 곳 없음"으로 안 잡는다', () => { const t = J(SC.require('diagnose').diagnose(WEEK)); return [!/고정[^"]*a_week|a_week[^"]*(바꾸는 곳|고정)/.test(t), '']; });
+ck('단추가 막힌 까닭 — 까닭 변수만 보는 조건이면 그 글을', () => {
+  const s = clone(BOT); s.vars.push({ id: 'why', label: '못 가는 까닭', type: 'text', init: '다 같이 쉬는 날이다' }, { id: 'who', label: '누구', type: 'text', init: '마린' });
+  const r = (w, vars) => engine.lockReason(s, fresh(s, vars), w);
+  return [r('why == ""') === '다 같이 쉬는 날이다' && r("why == ''") === '다 같이 쉬는 날이다' && r('why == ""', { why: '' }) === null && r('why == "" and fuel > 99') === null && r('fuel > 99') === null && r(undefined) === null, J(r('why == ""'))];
+});
+
 // 장부용 변수 (vars[].quiet v1.30.0) — 값은 그대로 바뀌고 보이는 자리에서만 빠진다
 {
   const q = clone(BOT); q.vars.find((v) => v.id === 'milk').quiet = true;
@@ -154,7 +198,7 @@ const mount = (schema, st) => {
   const session = { current: st }, commits = [];
   const seg = src.slice(src.indexOf('  function scheduleWeekdays()'), src.indexOf('  async function onFastForwardClick('));
   const api = new Function('document', 'schema', 'session', 'engine', 'scheduleMod', 'timeMod', 'commits', `
-    let gameNotice = null, scheduleView = { confirm: false }, turnBusy = false; const root = document.createElement('div'), TURN_BUSY_MSG = '바쁨';
+    let gameNotice = null, scheduleView = { confirm: false, day: null }, turnBusy = false; const root = document.createElement('div'), TURN_BUSY_MSG = '바쁨';
     const renderGamePanel = () => renderSchedulePanel(root), closeGamePanel = () => {}, onFastForwardClick = () => {};
     const commitPanelChanges = async (c) => { Object.assign(session.current.vars, c); commits.push(c); renderGamePanel(); };
     ${seg}
@@ -170,6 +214,15 @@ const panelTests = async () => {
   ck('패널 — 카나타도 우유로, 아즈키 쉬는 날 3일로 (서로 안 건드림)', () => {
     const v = w.session.current.vars; return [v.a_job === '우유' && v.b_job === '우유' && v.a_rest === '3일' && v.b_rest === '1일' && w.commits.length === 2 && w.notice() === '✓ 아즈키 — 쉬는 날 3일', J([w.commits, w.notice()])];
   });
+  // 요일별 (v1.78.0) — 칸을 누르면 그날 고를 것이 펼쳐진다
+  const z = mount(WEEK, nights(WEEK, fresh(WEEK), 1)), card = () => all(z.root, (e) => e.className === 'scs-crew')[0], btn = (txt) => all(card(), (e) => e.tagName === 'BUTTON' && e.textContent === txt)[0], days = () => all(card(), (e) => /scs-dc/.test(e.className)).map((e) => e.textContent + (/scg-on/.test(e.className) ? '*' : ''));
+  ck('패널 요일별 — 맨 위에 요일 글, 사람마다 여섯 칸', () => [J(all(z.root, (e) => /scs-wd( |$)/.test(e.className)).map((e) => e.textContent)) === J(['월꿀떡', '화', '수', '목', '금꿀 +2', '토']) && J(days()) === J(['월우유', '화우유', '수휴식', '목우유', '금우유', '토휴식']) && !btn('담당대로'), J(days())]);
+  await btn('금우유').click();
+  ck('패널 요일별 — 누르면 그날 고를 것과 요일 글', () => { const o = all(card(), (e) => /scs-open-row/.test(e.className))[0]; return [!!o && o.textContent.startsWith('금요일') && o.textContent.includes('꿀 +2') && J(all(o, (e) => e.tagName === 'BUTTON').map((e) => e.textContent)) === J(['담당대로', '우유', '꿀', '농장', '휴식']), o?.textContent]; });
+  await all(all(card(), (e) => /scs-open-row/.test(e.className))[0], (e) => e.tagName === 'BUTTON' && e.textContent === '꿀')[0].click();
+  ck('패널 요일별 — 고르면 그날만 바뀌고 펼친 채로 남는다', () => [J(z.session.current.vars.a_week) === J(['금:꿀']) && z.session.current.vars.a_job === '우유' && days()[4] === '금꿀*' && z.notice() === '✓ 아즈키 — 금요일 꿀' && !!btn('담당대로'), J([days(), z.notice()])]);
+  await btn('↺ 모두 담당대로').click();
+  ck('패널 요일별 — 모두 담당대로', () => [J(z.session.current.vars.a_week) === '[]' && !days().some((x) => x.endsWith('*')) && !btn('↺ 모두 담당대로'), J(days())]);
   const none = mount(BOT, fresh(BOT, { b_in: false }));
   ck('패널 — 합류 전인 사람은 줄이 없다', () => [all(none.root, (e) => e.className === 'scs-crew').length === 1 && !none.root.textContent.includes('카나타'), none.root.textContent]);
 };

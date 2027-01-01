@@ -47,6 +47,7 @@ function scheduleConfig(schema) {
     restDays: isObj(s.restDays) ? s.restDays : {},
     restWord: str(s.restWord, '휴식'),
     off: str(s.off, null),   // 이 식이 참인 날은 다 같이 쉰다 — 명절 (v1.65.0). 정산날은 그대로
+    dayInfo: isObj(s.dayInfo) ? { ...s.dayInfo } : {},   // 배정 화면 맨 위의 요일 글 — 그날 요리 · 명절 (v1.78.0)
     ff,
   };
 }
@@ -152,7 +153,17 @@ function validateCrew(s, { wd, varsById, allowIds, exprIds, err, warn, checkExpr
       else if (d === s.settleDay) err(p, `정산날(${d})은 원래 쉬는 날이라 넣지 않아요`);
     }
   }
-  const word = str(s.restWord, '휴식');
+  if (s.dayInfo !== undefined) {
+    if (!isObj(s.dayInfo)) err('$.schedule.dayInfo', '요일 글은 { "월": "글" } 꼴이어야 해요');
+    else for (const [d, text] of Object.entries(s.dayInfo)) {
+      const p = `$.schedule.dayInfo.${d}`;
+      if (!wd.has(d)) err(p, `'${d}'는 요일 이름이 아니에요`);
+      else if (d === s.settleDay) warn(p, `정산날(${d})은 배정 화면에 안 나와요`);
+      if (typeof text !== 'string') err(p, '요일 글은 글이어야 해요');
+      else for (const x of text.matchAll(/\{([^{}]+)\}/g)) checkExpr(x[1], p, exprIds, err, { allowRand: false });
+    }
+  }
+  const word = str(s.restWord, '휴식'), workdays = [...wd].filter((d) => d !== s.settleDay).length;
   const ids = new Set(), used = new Map();
   s.crew.forEach((m, i) => {
     const p = `${C}[${i}]`;
@@ -173,6 +184,17 @@ function validateCrew(s, { wd, varsById, allowIds, exprIds, err, warn, checkExpr
       if (key === 'rest') for (const x of v.enum || []) if (!Object.prototype.hasOwnProperty.call(rd, x)) err(`${p}.rest`, `쉬는 날 값 '${x}'의 요일이 restDays에 없어요`);
       if (key === 'job' && (v.enum || []).includes(word)) warn(`${p}.job`, `담당 값 '${word}'이 쉬는 날 글(restWord)과 같아요 — 둘을 못 가린다`);
     }
+    if (m.week !== undefined) {   // 요일마다 바꾼 일 (v1.78.0)
+      const v = varsById?.[m.week];
+      if (!v) err(`${p}.week`, `없는 변수 '${m.week}'`);
+      else if (v.type !== 'list') err(`${p}.week`, `'${m.week}'는 list 변수여야 해요 — "수:꿀"처럼 바꾼 날만 담긴다`);
+      else {
+        if (used.has(m.week)) err(`${p}.week`, `'${m.week}'를 ${used.get(m.week)}에서도 썼어요 — 칸마다 다른 변수`);
+        used.set(m.week, `${m.label || m.id}`);
+        if (v.maxItems != null && v.maxItems < workdays) warn(`${p}.week`, `'${m.week}'의 maxItems(${v.maxItems})가 일하는 요일 수(${workdays})보다 작아요 — 넘친 날이 사라진다`);
+        if (allowIds && allowIds.has(m.week)) warn(`${p}.week`, `'${m.week}'를 보조가 고칠 수 있어요(updater.allow) — 배정은 패널에서 정하는 것`);
+      }
+    }
     if (m.when != null) checkExpr(m.when, `${p}.when`, exprIds, err, { allowRand: false });
     if (m.info != null) {
       if (typeof m.info !== 'string') err(`${p}.info`, '상태 글(info)은 글이어야 해요');
@@ -182,9 +204,17 @@ function validateCrew(s, { wd, varsById, allowIds, exprIds, err, warn, checkExpr
   });
 }
 
-/** 한 사람의 오늘 일 — 정산날이면 '', 쉬는 요일이면 쉬는 날 글. 있는 사람인지(when)는 부르는 쪽(엔진)이 본다 */
-function crewJob(cfg, m, vars, weekdayName) {
+/** 요일마다 바꾼 일 (v1.78.0) — "수:꿀"들이 담긴 목록을 { 수: '꿀' }로. 안 적은 날은 담당과 쉬는 날을 따른다 */
+function weekPlan(m, vars) {
+  const list = m?.week ? vars?.[m.week] : null;
+  return Object.fromEntries((Array.isArray(list) ? list : []).map((x) => { const s = String(x), i = s.indexOf(':'); return i > 0 ? [s.slice(0, i), s.slice(i + 1)] : null; }).filter(Boolean));
+}
+
+/** 한 사람이 그 요일에 하는 일 — 정산날이면 '', 쉬는 요일이면 쉬는 날 글. jobs = 지금 있는 일들(판이 바뀌어 없어진 일은 못 본 척). 있는 사람인지(when)는 부르는 쪽(엔진)이 본다 */
+function crewJob(cfg, m, vars, weekdayName, jobs = null) {
   if (!cfg || !m || weekdayName == null || weekdayName === cfg.settleDay) return '';
+  const own = weekPlan(m, vars)[weekdayName];
+  if (own && (own === cfg.restWord || !jobs || jobs.includes(own))) return own;
   const off = cfg.restDays[String(vars?.[m.rest])];
   if (Array.isArray(off) && off.includes(weekdayName)) return cfg.restWord;
   const v = vars?.[m.job];
@@ -194,10 +224,24 @@ function crewJob(cfg, m, vars, weekdayName) {
 /** 이은 글 — "아즈키 우유 · 카나타 휴식". 일이 없는 사람은 뺀다 */
 function crewLine(list) { return list.filter((x) => x.job).map((x) => `${x.label} ${x.job}`).join(' · '); }
 
-/** 배정 고르기 — 바뀔 변수만. 편성표와 달리 같은 일을 여럿이 맡을 수 있다 (남의 칸을 안 비운다) */
-function applyCrewPick(cfg, varsById, vars, id, kind, value) {
+/** 일하는 요일 — 정산날 다음 날부터. jobs_1 · jobs_2 …의 차례이기도 하다 */
+function workDays(cfg, weekdays) {
+  return [...(weekdays || [])].filter((d) => d !== cfg?.settleDay).sort((a, b) => weekPos(weekdays, cfg?.settleDay, a) - weekPos(weekdays, cfg?.settleDay, b));
+}
+
+/** 배정 고르기 — 바뀔 변수만. 편성표와 달리 같은 일을 여럿이 맡을 수 있다 (남의 칸을 안 비운다). kind 'day' = 그 요일만(value가 없으면 담당대로), 'clear' = 요일마다 바꾼 것을 모두 지운다 */
+function applyCrewPick(cfg, varsById, vars, id, kind, value, day = null, weekdays = null) {
   const m = (cfg?.crew || []).find((x) => x.id === id);
   if (!m) return { error: '배정할 사람이 없어요' };
+  if (kind === 'day' || kind === 'clear') {
+    if (!m.week || varsById?.[m.week]?.type !== 'list') return { error: '요일마다 정할 수 있는 사람이 아니에요' };
+    if (kind === 'clear') return { changes: { [m.week]: [] } };
+    if (!day || day === cfg.settleDay || (weekdays && !weekdays.includes(day))) return { error: `${day}은 정할 수 있는 요일이 아니에요` };
+    if (value != null && value !== cfg.restWord && !(varsById?.[m.job]?.enum || []).includes(value)) return { error: `'${value}'는 고를 수 없어요` };
+    const plan = weekPlan(m, vars);
+    if (value == null) delete plan[day]; else plan[day] = value;
+    return { changes: { [m.week]: Object.entries(plan).map(([d, x]) => `${d}:${x}`) } };
+  }
   const vid = kind === 'job' || kind === 'rest' ? m[kind] : null;
   const v = vid ? varsById?.[vid] : null;
   if (!v || v.type !== 'enum' || !Array.isArray(v.enum)) return { error: '고를 수 있는 칸이 아니에요' };
@@ -318,6 +362,6 @@ function scheduleButtonSpec(schema) {
 
 module.exports = {
   SCHEDULE_DEFAULTS, FF_DEFAULTS, FF_MAX_DAYS,
-  scheduleConfig, validateSchedule, todayJob, crewJob, crewLine, applyCrewPick, weekPos, isPastDay, canFastForward,
+  scheduleConfig, validateSchedule, todayJob, weekPlan, crewJob, crewLine, workDays, applyCrewPick, weekPos, isPastDay, canFastForward,
   applySchedulePick, panelModel, dayLine, headLine, stopLine, pauseGuideLine, scheduleButtonSpec,
 };

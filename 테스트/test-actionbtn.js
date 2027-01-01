@@ -21,6 +21,7 @@ const Risuai = {
   async setChatPanel() {},
 };
 const engine = {
+  lockReason: (s, st, when) => (when === 'why == ""' ? '오늘은 다 같이 쉬는 날이다' : null),   // 까닭을 글로 적어 둔 봇 (v1.78.0) — 진짜는 test-crew가 본다
   // 목 — 조건을 평가하지 않고 when이 달려 있으면 차단한다 (이 파일의 검사 대상은
   // 조건 평가가 아니라 버튼 배선·알림 경로다. 평가 자체는 코어 테스트가 본다)
   actionAvailability(schema, state, a) {
@@ -172,6 +173,12 @@ const check = (name, cond, extra = '') => { results.push([cond, name, extra]); }
   await onActionButton('sortie');
   check('★ 잠금 이유가 조건을 사람 말로 보여준다 (front → 전위)',
     String(gameNotice).includes('전위') && !String(gameNotice).includes('front'), String(gameNotice));
+  schema.actions.push({ id: 'pair', label: '같이 일하기', when: 'why == ""' });
+  await onActionButton('pair');
+  check('★ 봇이 까닭을 글로 적어 둔 단추는 조건식 대신 그 글을 보여준다', gameNotice === '🔒 같이 일하기 — 오늘은 다 같이 쉬는 날이다', String(gameNotice));
+  gameVisible = false; await onActionButton('pair'); gameVisible = true;
+  check('★ 패널 밖의 알림도 그 글로', String(alerts.at(-1)) === "'같이 일하기' 지금은 쓸 수 없어 — 오늘은 다 같이 쉬는 날이다", String(alerts.at(-1)));
+  alerts.pop();
   await onActionButton('repair');
   check('성공 토글이 잠금 공지를 지운다 (낡은 이유가 계속 떠 있지 않게)', gameNotice === null, String(gameNotice));
   gameVisible = false;

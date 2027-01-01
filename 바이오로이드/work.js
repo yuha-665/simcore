@@ -40,7 +40,7 @@ function buildWork({ people, int, Q1, SUN }) {
     { id: 'pair_tale', label: '일하다 있는 일', expr: byJob('pair_job', (j) => `(pair_no == 1 ? ${Q(TALES[j][0])} : (pair_no == 2 ? ${Q(TALES[j][1])} : ${Q(TALES[j][2])}))`) },
     // 못 하는 까닭 — 비어 있으면 갈 수 있다
     { id: 'pair_why', label: '같이 일하러 못 가는 까닭', expr: [
-      ['pair_day != ""', '"오늘은 이미 " + ' + who('pair_day', (p) => Q(wa(p.name))) + ' + " 일했다"'], [SUN, '"일요일은 정산하는 날이라 일이 없다"'], ['fest', '"오늘은 다 같이 축제에 간다"'], ['holiday', '"오늘은 다 같이 쉬는 날이다"'], ['pair_n == 0', '"오늘은 일하는 사람이 없다"'],
+      ['pair_day != ""', '"오늘은 이미 " + ' + who('pair_day', (p) => Q(wa(p.name))) + ' + " 일했다"'], [SUN, '"일요일은 정산하는 날이라 일이 없다"'], ['fest', '"오늘은 다 같이 축제에 간다"'], ['holiday', '"오늘은 " + day_name + " — 다 같이 쉬는 날이다. 일하려면 [달력]에서 휴일 특근을 켠다"'], ['pair_n == 0', '"오늘은 일하는 사람이 없다"'],
       ['cast_on', '"방송 중이다"'], ['date_on != ""', '"데이트 중이다"'], ['away', '"정제소로 돌아가야 한다"'], ['bond_ask != ""', '"다음 입력은 " + bond_ask + "의 이야기다"'], [`hour >= ${P.until} or hour < 5`, '"오늘 일은 끝났다. 내일 낮에 갈 수 있다"'],
     ].reduceRight((rest, [when, say]) => `(${when} ? ${say} : ${rest})`, '""') },
   ];

@@ -327,6 +327,11 @@ const CASES = [
     want: (go) => { const up = applyUpgrade(S, go.state, 'way_kit'), s = { ...go.state, vars: { ...go.state.vars, ...up.changes } }, n = go.night(s);
       return { ok: up.ok && !shown(go.state).includes('cast') && s.vars.credits === 1200 - T.unlock.kit && n.vars.it_kit === 1 && shown(n).includes('cast') && go.look(n, 'apps_new') === '방송' && String(n.vars.parcel).includes('방송 세트'),
         say: '방송 앱 닫힘 · 방송 세트 ' + (1200 - s.vars.credits) + 'cr → 하루 마감 → 택배 ' + n.vars.parcel.trim() + ' · 방송 앱 열림' }; } },
+  // 요일별 배정 (rev 66) — 콩 스튜와 계란찜을 번갈아 짜 둔 월요일. 목요일은 항해자의 날이다. 화 · 금을 꿀로 바꿔 요리에 맞춰 보고, ⏩로도 넘겨 본다
+  { file: '67-요일별-배정', day: 7, vars: { ...LIVING, ...NEWS, credits: 900, wk_start: 900, feed: 40, bean: 12, egg: 12, a_job: '우유', a_rest: '0일', a_mood: 75, a_cond: 95, ...Object.fromEntries([1, 2, 3, 4, 5, 6].map((k) => ['menu_' + k, k % 3 === 2 ? '계란찜' : '콩 스튜'])), weather: '맑음', temp: 18, ...sk('a', { milk: 9, honey: 1 }) },
+    want: (go) => { const M = SC.require('schedule'), by = Object.fromEntries(S.vars.map((v) => [v.id, v])), put = (s, day, job) => ({ ...s, vars: { ...s.vars, ...M.applyCrewPick(M.scheduleConfig(S), by, s.vars, 'a', 'day', job, day).changes } });
+      const s = put(put(go.state, '화', '꿀'), '금', '꿀'), top = engine.weekPanel(S, s).map((d) => d.text), a = go.night(s), b = go.night(a);
+      return { ok: a.vars.a_did === '우유' && b.vars.a_did === '꿀' && top[1].includes('꿀') && top[3].includes('항해자의 날') && s.vars.a_week.join() === '화:꿀,금:꿀', say: '화 · 금을 꿀로 → 월 ' + a.vars.a_did + ' · 화 ' + b.vars.a_did + ' · 맨 위: ' + top.join(' | ') }; } },
   // 통신판매 — 택배가 온 화요일 아침. 물건이 갈래마다 있어 바로 건네 볼 수 있고, 돈이 있어 더 살 수 있다
   { file: '13-통신판매', day: 15, vars: { ...LIVING, ...NEWS, credits: 900, feed: 2, a_mood: 48, a_cond: 45, it_pudding: 2, it_choco: 1, it_cake: 1, it_gel: 1, it_magazine: 1, parcel: '푸딩 2개 초콜릿 1개 케이크 1개 마사지 젤 1개 성인잡지 1개', gift_what: '푸딩', ...(S.vars.some((v) => v.id === 'b_in') ? { b_in: true, b_mood: 55, b_cond: 60 } : {}), weather: '맑음', temp: 20 },
     want: (go) => { const s = go.inst(go.state, 'give'), up = applyUpgrade(S, s, 'way_cake'); return { ok: s.vars.a_mood === 55 && s.vars.it_pudding === 1 && up.ok && up.changes.credits === 860, say: `아즈키에게 푸딩 → 기분 ${s.vars.a_mood} · 케이크 주문 → ${up.changes?.credits}cr` }; } },

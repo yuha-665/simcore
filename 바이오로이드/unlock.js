@@ -34,7 +34,7 @@ function buildUnlock({ people, int, Q1, PROMO, skilled }) {
   const names = (list) => list.map((a) => a.label).join(' · '), at = (n) => APPS.filter((a) => a.at === n);
   // 앞에 누가 있으면 가운뎃점을 찍고 잇는다
   const join = (list, f) => list.map((a, i) => `(${f(a)} ? ${i ? `(${list.slice(0, i).map(f).join(' or ')} ? " · " : "") + ` : ''}${Q(a.label)} : "")`).join(' + ');
-  const idle = (p) => `(${p.id}_in and ${p.id}_job == ${Q(PROMO)})`;
+  const idle = (p) => `(${p.id}_in and ${p.id}_work == ${Q(PROMO)})`;
   const row = (a, open, isNew) => `<div class="sct-tr" style="--c:minmax(0,1fr) minmax(0,2.2fr)"><b class="{${open} ? "sct-c-ok" : "sct-c-dim"}">${a.icon} ${a.label}</b><span class="{${open} ? "sct-c-ok" : "sct-c-dim"}">{${open} ? ${isNew ? `(${isNew} ? "🆕 오늘 열렸다" : "✓ 열렸다")` : '"✓ 열렸다"'} : ${Q(`🔒 ${how(a)}`)}}</span></div>`;
   return {
     ready: 'un_cast',   // live.js가 받는다 — 방송 세트가 있음(하던 판은 늘 참)

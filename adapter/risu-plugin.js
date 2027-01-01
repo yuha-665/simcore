@@ -1,7 +1,7 @@
 //@name simcore
 //@api 3.0
-//@version 1.78.0
-//@display-name SimCore (시뮬 엔진) v1.78.0 📅 요일마다 다른 일 맡기기
+//@version 1.78.1
+//@display-name SimCore (시뮬 엔진) v1.78.1 🛡 다른 프롬프트 · 모듈과 같이 쓰기
 //@arg aux_model_mode string auto=환경 자동 판별(기본, 권장) / aux=직접 호출 강제 / lua=루아 브리지 강제 / off=상태 자동갱신 끄기 · 비워 두면 지난 설정
 //@arg module_assets string off=모듈 에셋 안 읽음(기본, 빠름) / on=활성 모듈의 추가 에셋까지 읽음(이미지가 모듈에 사는 봇용, 느림) · 비워 두면 지난 설정
 //@link https://github.com/yuha-665/simcore-release SimCore 배포처
@@ -35,6 +35,7 @@
   const msgrMod = SimCore.require('messenger');    // 메신저 (v1.2.0)
   const achMod = SimCore.require('achieve'), achView = SimCore.require('achview');   // 🏅 업적 (v1.63.0) — 규칙 · 그림
   const letterMod = SimCore.require('letters');   // 💌 손편지 (v1.73.0)
+  const outside = SimCore.require('outside');   // 🛡 남의 정규식 (v1.78.1)
   const gazMod = SimCore.require('gazette'), gazView = SimCore.require('gazetteview');   // 📰 주간 신문 (v1.74.0) — 규칙 · 그림
   const paperMod = SimCore.require('papers'), paperView = SimCore.require('paperview');   // 🧾 결과 종이 (v1.64.0) — 규칙 · 그림
   const bondMod = SimCore.require('bond'), bondView = SimCore.require('bondview');   // 💞 관계 단계 (v1.67.0) — 규칙 · 그림
@@ -1844,7 +1845,7 @@
   /** 배경이 그려진다 — 표시 자리에 지금 판의 CSS를 채운다 */
   async function cssServe(content) {
     await capWait(syncToView(), VIEW_SYNC_CAP_MS);
-    const styles = schema && inView() ? onceOf(schema) : null, html = styles === null ? null : fillCssSlot(content, styles);
+    const styles = schema && inView() ? onceOf(schema) : null, html = styles === null ? null : fillCssSlot(content, outside.safeStyles(styles));
     cssOnce.text = html === null ? null : styles;
     if (html !== null) { cssOnce.ever = true; cssOnce.dead = false; }
     cssOnce.go?.();
@@ -5388,7 +5389,7 @@
     if (hasCssSlot(content)) return cssServe(content);   // 메시지가 아니라 카드의 배경이다 (v1.61.0)
     if (Date.now() > calmUntil && !turnOf(session)) unsure = true;   // 채팅을 막 옮긴 화면이면 그 채팅부터 읽는다 (v1.27.1 — syncToView). 마커가 있는 글만 — 메시지마다 위치를 묻지 않게
     if (hasMarker(content)) await capWait(syncToView(), VIEW_SYNC_CAP_MS);
-    else { const first = await startStatus(content); if (first) return vnMod.dropCues(content) + '\n\n' + first; }   // 새 채팅의 인사말 (v1.49.0)
+    else { const first = await startStatus(content); if (first) return vnMod.dropCues(content) + '\n\n' + outside.safeStyles(first); }   // 새 채팅의 인사말 (v1.49.0)
     if (hasMarker(content) && session && viewSig === lastSwitchSig && oddDraw(content)) await capWait(toView(), VIEW_SYNC_CAP_MS);   // 자리는 그대로인데 채팅이 달라진 낌새 (v1.59.0)
     // 상한을 넘겨 아직 이 채팅에 못 섰다 (v1.59.0) — 앞 채팅의 값 대신 빈 창을 두고, 서면 제자리에서 채운다
     if (hasMarker(content) && (viewSig !== lastSwitchSig || away)) {
@@ -5468,18 +5469,19 @@
     };
     // 🎬 VN 무대 (v1.29.0, 옵트인) — 켠 봇만. null이면 아래 지금까지의 길
     const vnHtml = await vnRender(content, renderFor, thin);
-    if (vnHtml != null) return vnHtml;
+    if (vnHtml != null) return outside.safeStyles(vnHtml);
     content = vnMod.dropCues(content);   // 무대 지시는 무대가 있을 때만 뜻이 있다
-    if (paperMod.hasLetters(schema)) { const mail = letterMod.dress(content, schema.vn?.names); if (mail !== content) content = `<div><style>${letterMod.sheetRules().join('')}</style></div>\n\n${mail}`; }   // 손편지 (v1.73.0)
+    const top = schema?.statusUI?.position === 'top', mail = paperMod.hasLetters(schema) ? letterMod.dress(content, schema.vn?.names) : content, ahead = [];   // ahead = 글 앞에 놓는 것
+    if (mail !== content) { content = mail; ahead.push(`<div><style>${letterMod.sheetRules().join('')}</style></div>`); }   // 손편지 (v1.73.0)
+    if (top || ahead.length) content = outside.openReply(content);
     // 위치 (v1.0.2) — statusUI.position: 'top'이면 상태창을 본문 **앞**에 그린다.
     // 저장되는 마커는 항상 끝 고정 (스트리밍 부분 반환·마커 유실 복구·beforeRequest 제거가
     // 전부 "끝에 있다"를 전제) — 옮기는 건 렌더 시점의 이 분기뿐이다.
-    if (schema?.statusUI?.position === 'top') {
-      const blocks = [];
-      const stripped = content.replace(MARKER_RE, (_, idxStr) => { const b = renderFor(idxStr); if (b) blocks.push(paperStrip(idxStr) + achStrip(idxStr) + b); return ''; });
-      return blocks.length ? blocks.join('\n\n') + '\n\n' + stripped.trimEnd() : stripped; // 빈 블록(mode off)은 빈 줄도 안 남긴다
-    }
-    return content.replace(MARKER_RE, (_, idxStr) => paperStrip(idxStr) + achStrip(idxStr) + renderFor(idxStr));
+    const blocks = [], drawn = content.replace(MARKER_RE, (_, idxStr) => { if (!top) return paperStrip(idxStr) + achStrip(idxStr) + renderFor(idxStr); const b = renderFor(idxStr); if (b) blocks.push(paperStrip(idxStr) + achStrip(idxStr) + b); return ''; });
+    if (!blocks.length && !ahead.length) return outside.safeStyles(drawn);   // 빈 블록(mode off)은 빈 줄도 안 남긴다
+    // 생각보다는 뒤에 (v1.78.1) — 생각을 지우는 정규식은 글 처음부터 </Thoughts>까지 본다
+    const body = engine.dropThoughts(drawn), think = drawn.slice(0, drawn.length - body.length).trim();
+    return outside.safeStyles([think, ...blocks, ...ahead, blocks.length ? body.trimEnd() : body].filter(Boolean).join('\n\n'));
   });
 
   // (상태창 CSS는 메시지 내 <style>로 자체 포함되므로 메인 DOM 스타일 주입 불필요)

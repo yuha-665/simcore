@@ -6,6 +6,7 @@ const __P = (...p) => require('path').resolve(__dirname, ...p);
 const fs = require('fs'), path = require('path');
 const { boot, ok, until, sleep, J, C, SRC } = require('./fixtures/fake-risu');
 const SC = new Function(SRC.slice(SRC.indexOf('const SimCore = (() => {'), SRC.indexOf('(async () => {')) + '; return SimCore;')();
+const { safeStyles } = SC.require('outside');   // v1.78.1 — 배경에 실을 때도 남의 정규식에 안 걸리는 꼴로
 const { splitCustom, onceStyles, onceSaving, addCssSlot, dropCssSlot, hasCssSlot, fillCssSlot, renderStatusHtml } = SC.require('render'), engine = SC.require('engine'), vn = SC.require('vn');
 const R = [], ck = (n, c, x = '') => R.push([!!c, n, x]);
 const styles = (h) => [...String(h).matchAll(/<style>([\s\S]*?)<\/style>/g)].map((m) => m[1]).filter((x) => x !== '.sim-status{}');   // 자리만 지키는 빈 것은 뺀다
@@ -65,7 +66,7 @@ const flow = async () => {
   {
     const w = await open({ schema: BOT(), chars: [{ bg: SLOT, chats: [talk('A', 5), talk('B', 3)] }], store: new Map([...saves('A', 5), ...saves('B', 3)]) });
     ck('★ 채팅을 열면 지난 답에는 CSS가 없고, 지금 답에만 있다', heavy(w) === '1:0 3:0 5:0 7:0 9:2', heavy(w));
-    ck('★ 배경에 한 번 — 카드의 원래 배경은 그대로', styles(w.bg).join('') === styles(onceStyles(BOT())).join('') && w.bg.startsWith('<div class="mine">내 배경</div>') && !w.bg.includes('⚙simcore'), w.bg.slice(0, 80));
+    ck('★ 배경에 한 번 — 카드의 원래 배경은 그대로', styles(w.bg).join('') === styles(safeStyles(onceStyles(BOT()))).join('') && w.bg.startsWith('<div class="mine">내 배경</div>') && !w.bg.includes('⚙simcore'), w.bg.slice(0, 80));
     ck('카드에는 표시만 남는다 — CSS를 안 적는다', w.cur().backgroundHTML === SLOT, '');
     await w.send('간다', '새 장면.'); await w.settle(); await w.painted();
     ck('★ 새 답이 오면 앞 답의 CSS가 빠진다', heavy(w) === '1:0 3:0 5:0 7:0 9:0 11:2', heavy(w));

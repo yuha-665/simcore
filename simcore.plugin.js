@@ -1,7 +1,7 @@
 //@name simcore
 //@api 3.0
-//@version 1.78.0
-//@display-name SimCore (시뮬 엔진) v1.78.0 📅 요일마다 다른 일 맡기기
+//@version 1.78.1
+//@display-name SimCore (시뮬 엔진) v1.78.1 🛡 다른 프롬프트 · 모듈과 같이 쓰기
 //@arg aux_model_mode string auto=환경 자동 판별(기본, 권장) / aux=직접 호출 강제 / lua=루아 브리지 강제 / off=상태 자동갱신 끄기 · 비워 두면 지난 설정
 //@arg module_assets string off=모듈 에셋 안 읽음(기본, 빠름) / on=활성 모듈의 추가 에셋까지 읽음(이미지가 모듈에 사는 봇용, 느림) · 비워 두면 지난 설정
 //@link https://github.com/yuha-665/simcore-release SimCore 배포처
@@ -6518,6 +6518,53 @@ module.exports = { CAPS, find, dress, sheet, overlay, sheetRules, overRules, scr
 
 });
 
+SimCore.define("outside", function (require, module, exports) {
+// 🛡 남의 정규식 (v1.78.1) — 리수는 플러그인이 낸 화면에도 프리셋 · 모듈 · 카드의 화면용 정규식을 건다(display 훅 → CBS → 정규식 → <style> 해석).
+// 그 정규식은 글만 있을 줄 알고 쓴 것이라 우리 CSS의 따옴표를 대사로, 우리 틀을 지울 생각으로 본다. 정규식을 막을 길은 없으니 안 걸리는 꼴로 낸다.
+// 실사고 2027-01-01: 소악마 모듈 — 큰따옴표 대사를 상자로 감싸는 것이 CSS에 <div>를 넣어 `CSS ERROR: Unexpected "/" found.`, `# Response` 앞을 지우는 것이 VN 무대를 통째로 지웠다.
+
+// 왼쪽부터 처음 맞는 것. url · CBS({{…}}, 세 겹까지)는 그대로 둔다
+const STR = '"(?:[^"\\\\\\n]|\\\\[\\s\\S])*"|\'(?:[^\'\\\\\\n]|\\\\[\\s\\S])*\'';
+const CSS_TOKEN = new RegExp([
+  '\\[([\\w-]+)([*^$~|]?=)(?:(["\'])([A-Za-z][\\w-]*)\\3|(' + STR + '))',   // 선택자의 [이름="값"]
+  '\\{\\{(?:[^{}]|\\{\\{(?:[^{}]|\\{\\{[^{}]*\\}\\})*\\}\\})*\\}\\}', 'url\\((?:' + STR + '|[^)"\'\\n]*)\\)',
+  '(' + STR + ')', '/\\*[\\s\\S]*?\\*/', '\\[[\\w-]+\\*=', '(?<!\\|)\\*',
+].join('|'), 'g');
+/**
+ * 뜻은 그대로 두고 한 줄짜리 꾸미기("대사" · *강조*)가 짝을 못 짓게 한다 — 따옴표와 *를 한 줄에 둘이 없게 벌린다. 줄바꿈을 넣어도 되는 자리만 쓴다:
+ * 문자열 속의 \⏎는 없는 것으로 치고, * 앞 · [ ] = 안쪽 · 문자열 뒤의 빈칸은 뜻이 없다. 이름뿐인 선택자 값은 따옴표를 떼고, 주석은 뺀다.
+ */
+function safeCss(css) {
+  const src = String(css ?? '');
+  return src.replace(CSS_TOKEN, (m, attr, op, _q, name, quoted, str, at) => {
+    if (attr) return (op === '*=' ? `[\n${attr}*=\n` : `[${attr}${op}`) + (name ?? quoted + '\n');
+    if (str) return str.length > 2 ? str[0] + '\\\n' + str.slice(1).replace(/^\\\n/, '') + '\n' : str + '\n';
+    if (m.startsWith('/*')) return /[\w%)]/.test(src[at - 1] ?? '') && /[\w%-]/.test(src[at + m.length] ?? '') ? ' ' : '';
+    return m[0] === '[' ? `[\n${m.slice(1)}\n` : m === '*' ? '\n*' : m;   // 앞의 것은 따옴표를 안 쓴 [class*=…]
+  });
+}
+/** HTML 안의 <style>마다 */
+const safeStyles = (html) => String(html ?? '').replace(/(<style[^>]*>)([\s\S]*?)(<\/style>)/gi, (_, a, css, b) => a + safeCss(css) + b);
+
+// 프롬프트가 답의 첫머리에 적게 하는 머리글. 모듈은 이 줄을 보고 그 앞(생각)을 전부 지운다 — 우리가 글 앞에 놓은 것까지
+const REPLY_HEAD_RE = /(?<![^\s*>])#{1,6}[*\t ]*(Response|응답|応答|响应|OOC)[*\t ]*\r?$/gim;
+const INDEX_LINE_RE = /^[ \t]*#{1,6}[*\t ]*Chatindex\b[^\n]*(?:\n|$)/gim;   // 번호 줄 — 늘 지워지는 줄이라 VN의 한 쪽을 내주면 빈 대사창이 된다
+const isOoc = (m) => m[1].toUpperCase() === 'OOC';
+/** 머리글을 걷는다. 그 앞에 적힌 것은 생각이니 리수가 접어 주는 <Thoughts>로. 글 앞에 무엇을 놓을 때만 부른다 */
+function openReply(text) {
+  const src = String(text ?? ''), heads = [...src.matchAll(REPLY_HEAD_RE)];
+  if (!heads.length) return src.replace(INDEX_LINE_RE, '');
+  const named = (s) => s.replace(REPLY_HEAD_RE, '**$1**');   // 또 나온 머리글은 글자만 남긴다 — 하나라도 남으면 모듈이 거기까지 지운다
+  const cut = heads.filter((m) => !isOoc(m)).pop() ?? heads[0], before = src.slice(0, cut.index), after = named(src.slice(cut.index + cut[0].length)).replace(INDEX_LINE_RE, '').replace(/^\s+/, '');
+  if (isOoc(cut) && /<m?img=/i.test(before)) return `${named(before)}**${cut[1]}**\n\n${after}`.replace(INDEX_LINE_RE, '');   // 글 뒤에 붙은 OOC — 앞이 본문이다
+  const think = named(before).replace(/<\/?thoughts?(?:\s[^<>]*)?>/gi, '').replace(/^[\s*>]+|[\s*>]+$/g, '');
+  return think ? `<Thoughts>\n${think}\n</Thoughts>\n\n${after}` : after;
+}
+
+module.exports = { safeCss, safeStyles, openReply };
+
+});
+
 SimCore.define("vn", function (require, module, exports) {
 // VN 무대 (v1.29.0) — 심코어 마커가 붙은 응답 하나를 VN 화면(무대 + 대사창)으로 그린다.
 //
@@ -7931,7 +7978,7 @@ function renderVnMessage(content, ctx) {
   const { cfg, n, assetSet, picks } = ctx, cast = cfg.cast && ctx.cast ? ctx.cast : null;   // cast = 라이브 방송 { live, chat, drip, tools, post } (v1.42.0)
   const loud = !!cfg.fx?.sound?.some((r) => soundFile(r.name, assetSet)) || !!(cast && cfg.castFx?.sound) || !!cfg.achSound;   // 카드에 소리가 하나라도 있나 (v1.43.0). 방송 연출의 소리는 카드에 없어도 난다
   const packOf = (c) => ctx.packs.find((p) => p.id === c.pack), act = (c) => (cfg.fx?.mood ? moodOf(cfg, packOf(c), c.name) : null), se = (c) => (loud ? soundOf(cfg, packOf(c), c.name, assetSet) : null);
-  const tagRes = tagPatterns(ctx.packs).map((p) => p.re), note = splitNotes((cfg.letters ? letterMod.dress(String(content).replace(/\r\n/g, '\n'), cfg.names) : String(content).replace(/\r\n/g, '\n')).trim(), (s) => tagRes.some((re) => s.search(re) >= 0));   // 쪽지 (v1.57.2)
+  const tagRes = tagPatterns(ctx.packs).map((p) => p.re), raw = require('./outside').openReply(String(content).replace(/\r\n/g, '\n')), note = splitNotes((cfg.letters ? letterMod.dress(raw, cfg.names) : raw).trim(), (s) => tagRes.some((re) => s.search(re) >= 0));   // 쪽지 (v1.57.2)
   // 떠난 사람 (v1.69.0) — 방송은 다 같이 앉아 있는 자리라 안 내린다. left = 앞 글이 끝난 장면: 단추로 떠난 턴이면 이 글의 시작과 장소가 다르다
   const whoIn = (name) => { for (const n of [name, name.replace(/[._-]\d+$/, '')]) { const v = ctx.packs.map((p) => routeTag(p, n)).find(Boolean); if (v) return Object.values(v)[0]; } return name; };
   const left = ctx.left && ctx.startWords && ctx.left.place && ctx.startPlace && ctx.left.place !== ctx.startPlace ? ctx.left : null;
@@ -51084,6 +51131,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
   const msgrMod = SimCore.require('messenger');    // 메신저 (v1.2.0)
   const achMod = SimCore.require('achieve'), achView = SimCore.require('achview');   // 🏅 업적 (v1.63.0) — 규칙 · 그림
   const letterMod = SimCore.require('letters');   // 💌 손편지 (v1.73.0)
+  const outside = SimCore.require('outside');   // 🛡 남의 정규식 (v1.78.1)
   const gazMod = SimCore.require('gazette'), gazView = SimCore.require('gazetteview');   // 📰 주간 신문 (v1.74.0) — 규칙 · 그림
   const paperMod = SimCore.require('papers'), paperView = SimCore.require('paperview');   // 🧾 결과 종이 (v1.64.0) — 규칙 · 그림
   const bondMod = SimCore.require('bond'), bondView = SimCore.require('bondview');   // 💞 관계 단계 (v1.67.0) — 규칙 · 그림
@@ -52893,7 +52941,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
   /** 배경이 그려진다 — 표시 자리에 지금 판의 CSS를 채운다 */
   async function cssServe(content) {
     await capWait(syncToView(), VIEW_SYNC_CAP_MS);
-    const styles = schema && inView() ? onceOf(schema) : null, html = styles === null ? null : fillCssSlot(content, styles);
+    const styles = schema && inView() ? onceOf(schema) : null, html = styles === null ? null : fillCssSlot(content, outside.safeStyles(styles));
     cssOnce.text = html === null ? null : styles;
     if (html !== null) { cssOnce.ever = true; cssOnce.dead = false; }
     cssOnce.go?.();
@@ -56437,7 +56485,7 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     if (hasCssSlot(content)) return cssServe(content);   // 메시지가 아니라 카드의 배경이다 (v1.61.0)
     if (Date.now() > calmUntil && !turnOf(session)) unsure = true;   // 채팅을 막 옮긴 화면이면 그 채팅부터 읽는다 (v1.27.1 — syncToView). 마커가 있는 글만 — 메시지마다 위치를 묻지 않게
     if (hasMarker(content)) await capWait(syncToView(), VIEW_SYNC_CAP_MS);
-    else { const first = await startStatus(content); if (first) return vnMod.dropCues(content) + '\n\n' + first; }   // 새 채팅의 인사말 (v1.49.0)
+    else { const first = await startStatus(content); if (first) return vnMod.dropCues(content) + '\n\n' + outside.safeStyles(first); }   // 새 채팅의 인사말 (v1.49.0)
     if (hasMarker(content) && session && viewSig === lastSwitchSig && oddDraw(content)) await capWait(toView(), VIEW_SYNC_CAP_MS);   // 자리는 그대로인데 채팅이 달라진 낌새 (v1.59.0)
     // 상한을 넘겨 아직 이 채팅에 못 섰다 (v1.59.0) — 앞 채팅의 값 대신 빈 창을 두고, 서면 제자리에서 채운다
     if (hasMarker(content) && (viewSig !== lastSwitchSig || away)) {
@@ -56517,18 +56565,19 @@ module.exports = { TEMPLATES, IDOL, DELVE, ZOMBIE, BLANK, RPG, ESTATE, MYSTERY, 
     };
     // 🎬 VN 무대 (v1.29.0, 옵트인) — 켠 봇만. null이면 아래 지금까지의 길
     const vnHtml = await vnRender(content, renderFor, thin);
-    if (vnHtml != null) return vnHtml;
+    if (vnHtml != null) return outside.safeStyles(vnHtml);
     content = vnMod.dropCues(content);   // 무대 지시는 무대가 있을 때만 뜻이 있다
-    if (paperMod.hasLetters(schema)) { const mail = letterMod.dress(content, schema.vn?.names); if (mail !== content) content = `<div><style>${letterMod.sheetRules().join('')}</style></div>\n\n${mail}`; }   // 손편지 (v1.73.0)
+    const top = schema?.statusUI?.position === 'top', mail = paperMod.hasLetters(schema) ? letterMod.dress(content, schema.vn?.names) : content, ahead = [];   // ahead = 글 앞에 놓는 것
+    if (mail !== content) { content = mail; ahead.push(`<div><style>${letterMod.sheetRules().join('')}</style></div>`); }   // 손편지 (v1.73.0)
+    if (top || ahead.length) content = outside.openReply(content);
     // 위치 (v1.0.2) — statusUI.position: 'top'이면 상태창을 본문 **앞**에 그린다.
     // 저장되는 마커는 항상 끝 고정 (스트리밍 부분 반환·마커 유실 복구·beforeRequest 제거가
     // 전부 "끝에 있다"를 전제) — 옮기는 건 렌더 시점의 이 분기뿐이다.
-    if (schema?.statusUI?.position === 'top') {
-      const blocks = [];
-      const stripped = content.replace(MARKER_RE, (_, idxStr) => { const b = renderFor(idxStr); if (b) blocks.push(paperStrip(idxStr) + achStrip(idxStr) + b); return ''; });
-      return blocks.length ? blocks.join('\n\n') + '\n\n' + stripped.trimEnd() : stripped; // 빈 블록(mode off)은 빈 줄도 안 남긴다
-    }
-    return content.replace(MARKER_RE, (_, idxStr) => paperStrip(idxStr) + achStrip(idxStr) + renderFor(idxStr));
+    const blocks = [], drawn = content.replace(MARKER_RE, (_, idxStr) => { if (!top) return paperStrip(idxStr) + achStrip(idxStr) + renderFor(idxStr); const b = renderFor(idxStr); if (b) blocks.push(paperStrip(idxStr) + achStrip(idxStr) + b); return ''; });
+    if (!blocks.length && !ahead.length) return outside.safeStyles(drawn);   // 빈 블록(mode off)은 빈 줄도 안 남긴다
+    // 생각보다는 뒤에 (v1.78.1) — 생각을 지우는 정규식은 글 처음부터 </Thoughts>까지 본다
+    const body = engine.dropThoughts(drawn), think = drawn.slice(0, drawn.length - body.length).trim();
+    return outside.safeStyles([think, ...blocks, ...ahead, blocks.length ? body.trimEnd() : body].filter(Boolean).join('\n\n'));
   });
 
   // (상태창 CSS는 메시지 내 <style>로 자체 포함되므로 메인 DOM 스타일 주입 불필요)

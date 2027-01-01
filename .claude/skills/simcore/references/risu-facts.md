@@ -201,6 +201,9 @@ overflow:hidden 앱 컨테이너까지 스크롤되어 **화면 전체가 밀리
 `src/ts/parser/parser.svelte.ts`(2026-11-03)를 옮긴 흉내 + 진짜 markdown-it 14·@adobe/css-tools 4.4.4(리수 고정 버전)·Edge 렌더로 재현했다.
 `ParseMarkdown` = editdisplay(플러그인 display 훅 포함) → `encodeStyle`(`<style>…</style>` → `<risu-style>16진</risu-style>`) → markdown-it → `trimMarkdown`(DOMPurify + risu-style 복원).
 - **`<Thoughts>`는 리수가 글 앞에 붙이고, display 훅 뒤에 접는다** (리수바드 번들 확인 2026-12-25): 추론 모델의 `reasoning_content` · `<think>`가 `<Thoughts>\n…\n</Thoughts>\n본문`으로 저장되고, 화면에서는 훅과 정규식이 끝난 뒤 글자 그대로 `<Thoughts>`를 찾아 `<details>`로 바꾼다(대소문자 구별 · 겹침 셈 · 안 닫히면 그대로). 그래서 본문을 상자로 감싸는 기능은 그것을 **먼저 빼야** 한다 — VN은 `vn.js splitNotes`(v1.57.2)가 생각은 틀 위로, 프롬프트 · 모듈의 숨은 쪽지(`<dm-memo>` 등)는 첫 쪽 · 끝 쪽에 붙인다. 숨기는 정규식은 흔히 `(?:</태그>|$)`라 **안 닫힌 쪽지 뒤에 우리가 붙인 것(상태창 · 단추)까지 지운다** — 그래서 닫아 준다.
+- **우리가 낸 화면에도 남의 정규식이 걸린다** (리스바드 1.2.8 번들 확인 · 재현 2027-01-01): 차례는 루아 → 트리거 → 플러그인 display 훅 → CBS → 화면용 정규식(프리셋 · 카드 · 모듈) → `encodeStyle`. 소악마 모듈의 대사 꾸미기가 CSS의 따옴표를 대사로 보고 `<div>`를 넣어
+  `CSS ERROR: Error: Unexpected "/" found.`이 떴고, `# Response` 줄 앞을 지우는 것이 글 앞에 놓인 VN 무대를 통째로 지웠다. 막을 길은 없어서 안 걸리는 꼴로 낸다(`core/outside.js`, v1.78.1) — 훅이 내는 `<style>`은 `safeStyles`를 거치고, 글 **앞에** 무엇을 놓는 길은 `openReply`로 머리글을 먼저 걷고 생각 뒤에 놓는다. 새로 글 앞에 놓는 것이 생기면 같이 태운다.
+  [게임 방법]은 화면에 직접 그려 정규식을 안 거친다: 그것만 멀쩡하고 답이 깨졌다는 제보면 권한이 아니라 프리셋 · 모듈부터 본다.
 편집기 미리보기는 innerHTML 그대로라 **둘 다 안 거친다**.
 
 **① 마크다운** — `markdownit({ html:true, breaks:true, typographer:true })` + `md.disable(['code'])`(들여쓴 코드 블록 끔).

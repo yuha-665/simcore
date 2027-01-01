@@ -79,6 +79,11 @@ module.exports = {
     '첫날에 할 일': ['proud', '첫날은 일요일이에요. [주간 배정], [식단], [밭·목장]을 정하고 마감하시면 돼요. [▶ 이대로 시작]을 누르시면 슈퍼 아로나가 함께하겠습니다!'],
   }),
 
+  // 놀이판(games.js) — 휴게실 게임의 솜씨와 버릇(0~1), 게임기 속 모습, 판에서 하는 말. skill 모든 종목 · skills 종목마다 · nerve 겁 없음 · leak 얼굴에 드러남 · bluff 거짓 표정 · fit 함대
+  play: { color: '#6fc8ff', skill: 0.58, skills: { chess: 0.7, omok: 0.7, fleet: 0.65, darts: 0.4, pool: 0.4 }, nerve: 0.5, leak: 0.8, bluff: 0.05, fit: '실드',
+    look: { hair: '#8fd0ff', style: 'short', suit: '#2d4a7a', trim: '#ffffff', skin: '#ffe8dc', deco: '#ff9ac8' },
+    say: { start: ['매니저님, 슈퍼 아로나의 실력을 보여 드릴게요!', '준비됐어요. 잘 부탁드립니다!'], good: ['에헴, 계산대로예요!', '보셨어요? 방금 슈퍼 아로나였죠?'], bad: ['아우, 방금 건 실수였거든요!', '잠깐만요, 다시 계산해 볼게요…'], win: ['이겼어요! 상으로 딸기우유 주시는 거죠?'], lose: ['으으… 졸려서 그랬거든요! 다음엔 이길 거예요.'], joker: ['아, 아무것도 아니에요! 정말이거든요!'] } },
+
   loreKey: 'Arona, 아로나',
   sheet: `### [Character Sheet: Arona]
 

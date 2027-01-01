@@ -79,6 +79,11 @@ module.exports = {
     '첫날에 할 일': ['joyful', '첫날 일요일엔 [주간 배정], [식단], [밭·목장] 정하고 하루 마감! 자, [▶ 이대로 시작] 누르면 모야모 출동~!'],
   }),
 
+  // 놀이판(games.js) — 휴게실 게임의 솜씨와 버릇(0~1), 게임기 속 모습, 판에서 하는 말. skill 모든 종목 · skills 종목마다 · nerve 겁 없음 · leak 얼굴에 드러남 · bluff 거짓 표정 · fit 함대
+  play: { color: '#c77dff', skill: 0.55, skills: { thief: 0.65, poker: 0.6, race: 0.65 }, nerve: 0.65, leak: 0.3, bluff: 0.65, fit: '편대',
+    look: { hair: '#ff9ad5', style: 'twin', suit: '#2d2a5c', trim: '#ffe45c', skin: '#ffe6dc', deco: '#7ad0ff' },
+    say: { start: ['헬로 봉주르 니하오~ 모야모의 게임 시간이에요!', '니시시~ 살살 부탁해?'], good: ['니시시~ 찌릿찌릿하게 들어갔지?', '보셨나요 여러분~ 이것이 모야모랍니다!'], bad: ['어라라, 방전됐네~', '음, 이건 편집해 줘!'], win: ['니시시~ 이겼다! 박수는 모야모에게~'], lose: ['졌네~ 그럼 벌칙 대신 소풍 어때?'], joker: ['니시시~ 뭐가 나왔을까요~?'] } },
+
   loreKey: '모야모, Iono',
   sheet: `### [Character Sheet: Iono]
 

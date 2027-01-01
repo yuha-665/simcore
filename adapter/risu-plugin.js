@@ -1,7 +1,7 @@
 //@name simcore
 //@api 3.0
-//@version 1.78.2
-//@display-name SimCore (시뮬 엔진) v1.78.2 💬 시작 화면이 안 뜨는 까닭 알려 주기
+//@version 1.79.0
+//@display-name SimCore (시뮬 엔진) v1.79.0 🕹️ 놀이판 — 태블릿에서 하는 작은 게임
 //@arg aux_model_mode string auto=환경 자동 판별(기본, 권장) / aux=직접 호출 강제 / lua=루아 브리지 강제 / off=상태 자동갱신 끄기 · 비워 두면 지난 설정
 //@arg module_assets string off=모듈 에셋 안 읽음(기본, 빠름) / on=활성 모듈의 추가 에셋까지 읽음(이미지가 모듈에 사는 봇용, 느림) · 비워 두면 지난 설정
 //@link https://github.com/yuha-665/simcore-release SimCore 배포처
@@ -37,6 +37,7 @@
   const letterMod = SimCore.require('letters');   // 💌 손편지 (v1.73.0)
   const outside = SimCore.require('outside');   // 🛡 남의 정규식 (v1.78.1)
   const gazMod = SimCore.require('gazette'), gazView = SimCore.require('gazetteview');   // 📰 주간 신문 (v1.74.0) — 규칙 · 그림
+  const arcMod = SimCore.require('arcade'), arcView = SimCore.require('arcadeview'), roomView = SimCore.require('playroomview'), watchView = SimCore.require('playwatchview');   // 🕹️ 놀이판 (v1.79.0) — 규칙 · 앱의 그림 · 판의 화면 둘
   const paperMod = SimCore.require('papers'), paperView = SimCore.require('paperview');   // 🧾 결과 종이 (v1.64.0) — 규칙 · 그림
   const bondMod = SimCore.require('bond'), bondView = SimCore.require('bondview');   // 💞 관계 단계 (v1.67.0) — 규칙 · 그림
   const streamMod = SimCore.require('stream'), castView = SimCore.require('streamview');   // 🔴 라이브 방송 (v1.42.0) — 규칙 · 그림
@@ -1781,6 +1782,7 @@
   let questBusy = false;
   let achBorn = null;   // 업적 (v1.63.0): 방금 온 답 { p: 채팅의 저장소, n } — 그 글에서만 뜬다. 채팅을 떠나거나 새로 고치면 지난 것이 또 터지지 않게 비운다. ⚠ 첫 로드가 읽으니 여기 있어야 한다
   let achUi = { group: null, list: false, pick: null, fresh: [] }, achBook = { cha: null, map: {} }, achQueue = [], achRun = null;   // 업적 앱에서 고른 것 · 다른 채팅 기록 · 패널 위에 띄울 차례
+  let arcUi = { s: null, view: null, host: null, pick: null, note: '', rival: '', fit: '', done: null, round: 0, timer: 0, sig: '' };   // 놀이판 (v1.79.0): 벌어진 판과 그 상자 · 고른 상대와 함대 · 아직 못 적은 결과 · 판을 벌인 때의 지문
   let gazUi = { s: null, no: null, note: '', opened: null }, gazBusy = false;   // 주간 신문 (v1.74.0): 고른 호 · 한 줄 알림 · 새 호를 처음 편 때 · 원고 받는 중
   let castUi = { body: '', name: null, amount: 0, note: null }, castBusy = false, castSending = false, castDrip = null;   // 라이브 방송 (v1.42.0): 쓰다 만 말 · 채팅 받는 중 · 보내는 중 · 갱신한 채팅을 풀어 놓기 시작한 때 { s: 그 채팅, from, t }
   let msgrBusy = false;                             // 메신저 전용 보조 호출 진행 중
@@ -5977,7 +5979,7 @@
     mapStyle.textContent = mapMod.MAP_CSS;
     document.head.appendChild(mapStyle);
     // 📟 태블릿 (v1.31.0) — 지도처럼 기본 모양은 코어에 (.sct-* 고유 접두)
-    document.head.appendChild(Object.assign(document.createElement('style'), { id: 'sc-game-tablet', textContent: `${tabletMod.TABLET_CSS}\n${talkMod.TALK_CSS}\n${castView.PANEL_CSS}\n${achView.APP_CSS}\n${calView.CAL_CSS}\n${paperView.showRules().join('\n')}\n${bondView.APP_CSS}\n${letterMod.PANEL_CSS}\n${gazView.PANEL_CSS}\n${ledMod.LED_CSS}` }));
+    document.head.appendChild(Object.assign(document.createElement('style'), { id: 'sc-game-tablet', textContent: `${tabletMod.TABLET_CSS}\n${talkMod.TALK_CSS}\n${castView.PANEL_CSS}\n${achView.APP_CSS}\n${calView.CAL_CSS}\n${paperView.showRules().join('\n')}\n${bondView.APP_CSS}\n${letterMod.PANEL_CSS}\n${gazView.PANEL_CSS}\n${arcView.ARCADE_CSS}\n${ledMod.LED_CSS}` }));
     const root = document.createElement('div');
     root.id = 'sc-game';
     root.style.display = 'none';
@@ -6047,6 +6049,7 @@
     const el = document.getElementById('sc-game');
     if (el) el.style.display = 'none';
     achQueue = []; if (achRun) achNext();
+    if (arcUi.s !== session) arcStop();   // 놀이판 (v1.79.0) — 다른 채팅의 판이 남아 돌지 않게
     tieSync().catch(() => {});   // 머리 위 아이콘 (v1.68.0)
     Risuai.hideContainer();
     // 패널이 떠 있어 미뤘던 클릭 초기화를 이제 시도한다 (편집기 닫기와 같은 규약)
@@ -6479,6 +6482,8 @@
     if (mailAt) mailAt.innerHTML = letterMod.boxHtml(session.current.papers?.box);   // 💌 받은 편지 (v1.73.0)
     const newsAt = box.querySelector('[data-sct-mount="gazette"]');
     if (newsAt) gazBody(newsAt);   // 📰 주간 신문 (v1.74.0)
+    const playAt = box.querySelector('[data-sct-mount="arcade"]');
+    if (playAt) arcBody(playAt);   // 🕹️ 놀이판 (v1.79.0) — 두던 판의 상자를 새 자리에 옮겨 끼운다
     const calAt = box.querySelector('[data-sct-mount="calendar"]'), settleCal = calAt && calBody(calAt, root);   // 📅 달력 (v1.65.0)
     box.addEventListener('click', (ev) => {
       const b = ev.target && ev.target.closest ? ev.target.closest('button') : null;
@@ -6499,6 +6504,62 @@
     if (settleCast) settleCast();
     if (settleCal) settleCal();
     ledMod.lightLeds(box, window).catch((e) => console.log('[simcore] 전광판 글자 실패:', e.message));   // 💡 (v1.34.0)
+  }
+
+  // ── 🕹️ 놀이판 앱 (v1.79.0) — 태블릿 안. 규칙은 코어(arcade.js), 판의 화면은 playroomview.js · playwatchview.js, 여기는 고르기 · 판 끼우기 · 결과 적기 ──
+  // 판은 상자(host) 하나에 산다. 태블릿을 다시 그릴 때마다 그 상자를 새 자리에 옮겨 끼워서 두던 판이 안 끊기고, 다른 앱으로 가거나 태블릿을 닫으면 화면에서 빠져 멈춰 있는다.
+  // 판은 턴과 상관없이 둘 수 있다(상태를 안 바꾼다). 끝난 판을 적는 것만 턴이 끝나기를 기다린다(금지 #24).
+  function arcStop() {
+    try { arcUi.view?.stop(); } catch (e) { console.log('[simcore] 놀이판 멈추기:', e.message); }
+    arcUi.view = null; arcUi.host = null; arcUi.pick = null;
+  }
+  function arcBody(mount) {
+    if (arcUi.s !== session) { arcStop(); clearTimeout(arcUi.timer); arcUi = { s: session, view: null, host: null, pick: null, note: '', rival: '', fit: '', done: null, round: 0, timer: 0, sig: '' }; }
+    const v = arcMod.arcadeView(schema, session.current);
+    if (!v) return;
+    // 판을 벌인 뒤에 날이 넘어갔거나, 세이브를 갈아 끼웠거나, 되감았다 — 그 판은 옛 판이다. 못 적은 결과도 같이 버린다
+    if (arcUi.view && arcUi.sig !== arcMod.tableSign(schema, session.current)) { arcStop(); clearTimeout(arcUi.timer); arcUi.done = null; arcUi.note = '판이 바뀌어서 하던 판을 접었어요'; }
+    if (arcUi.view && arcUi.host) { mount.innerHTML = arcView.stageHtml(arcUi); mount.querySelector('[data-arc-stage]').append(arcUi.host); }
+    else mount.innerHTML = arcView.appHtml(v, arcUi);
+    mount.addEventListener('click', (ev) => {
+      const b = ev.target && ev.target.closest ? ev.target.closest('button') : null;
+      if (!b || b.disabled) return;
+      const d = (k) => b.getAttribute(`data-arc-${k}`);
+      if (d('go') != null) { const [game, mode] = d('go').split('|'); arcStart(game, mode); }
+      else if (d('rival') != null) { arcUi.rival = d('rival'); renderGamePanel(); }
+      else if (d('fit') != null) { arcUi.fit = d('fit'); renderGamePanel(); }
+      else if (d('leave') != null) { arcStop(); arcUi.note = ''; renderGamePanel(); }
+    });
+  }
+  /** 판 하나를 차려 연다 — mode: play 같이 하기 · stand 대타 · watch 구경 */
+  function arcStart(game, mode) {
+    if (!session || !schema) return;
+    const t = arcMod.arcadeTable(schema, session.current, { game, mode, rival: arcUi.rival, fit: arcUi.fit }, `${session.store.p}|${arcUi.round++}`);
+    if (!t) return;
+    if (t.blocked) { arcUi.note = `🔒 ${t.blocked}`; renderGamePanel(); return; }
+    arcStop();
+    const host = document.createElement('div'), sess0 = session;
+    const opt = { game, seed: t.seed, face: (name) => resolvePortraitUrl(name), tell: t.tell, again: '한 판 더', leave: '판 고르기',
+      onEnd: (r) => { if (sess0 !== session) return; arcUi.done = r; arcCommit().catch((e) => console.log('[simcore] 놀이판 결과:', e.message)); },
+      onAuto: (on) => { if (arcUi.host === host && arcUi.pick && arcUi.pick.mode !== 'watch') arcUi.pick.mode = on ? 'stand' : 'play'; },   // 판 도중에 대타를 켜고 껐으면 [한 판 더]도 그대로
+      onAgain: () => arcStart(game, arcUi.pick?.mode || mode), onLeave: () => { arcStop(); arcUi.note = ''; renderGamePanel(); } };
+    try { arcUi.view = t.kind === 'watch' ? watchView.mount(host, { ...opt, sides: t.ps }) : roomView.mount(host, { ...opt, ps: t.ps, auto: t.auto }); }
+    catch (e) { console.log('[simcore] 놀이판을 못 열었어요:', e.message); arcUi.view = null; arcUi.note = `판을 못 열었어요 — ${e.message}`; renderGamePanel(); return; }
+    arcUi.host = host; arcUi.pick = { game, mode }; arcUi.note = ''; arcUi.sig = arcMod.tableSign(schema, session.current);
+    renderGamePanel();
+  }
+  /** 끝난 판을 적는다 — 답을 받는 중이면 끝난 뒤에. 결과 변수는 편성표 조작과 같은 길로 저장 · 상태창 갱신 */
+  async function arcCommit() {
+    const at = arcUi, r = at.done;
+    clearTimeout(at.timer);
+    if (!r || !session || !schema || at.s !== session) return;
+    if (at.sig !== arcMod.tableSign(schema, session.current)) { at.done = null; return; }   // 기다리는 사이 날이 넘어갔다 — 옛 판의 결과는 안 적는다
+    if (turnBusy) { at.note = '답을 받는 중이에요 — 끝나면 결과를 적을게요'; at.timer = setTimeout(() => { arcCommit().catch(() => {}); }, 900); if (gameVisible) renderGamePanel(); return; }
+    at.done = null;
+    const out = arcMod.record(schema, session.current, r);
+    if (!out) return;
+    at.note = Object.keys(out.changes).length ? '✓ 결과를 적었어요 — 다음 글에 실려요' : '';
+    await commitPanelChanges(out.changes, '놀이판 결과');
   }
 
   // ── 📰 주간 신문 앱 (v1.74.0) — 태블릿 안. 그림은 코어(gazetteview.js), 여기는 호 넘기기 · 원고 받기 · 사진 끼우기 ──

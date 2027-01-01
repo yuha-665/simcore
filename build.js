@@ -4,7 +4,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const CORE = ['expr', 'rng', 'store', 'time', 'fight', 'sheet', 'fields', 'refs', 'spec', 'validate', 'assets', 'bgm', 'exits', 'letters', 'outside', 'vn', 'party', 'led-font', 'led', 'tablet', 'calendar', 'calview', 'schedule', 'scenario', 'board', 'messenger', 'msgrapp', 'start', 'castfx', 'castsound', 'stream', 'streamview', 'achieve', 'achview', 'papers', 'paperview', 'gazette', 'gazetteview', 'bond', 'bondview', 'shop', 'quest', 'route', 'map', 'choice', 'secret', 'checkpoint', 'front', 'gauge', 'sample', 'bible', 'patch', 'profile', 'bundle', 'github', 'engine', 'render', 'session', 'diagnose', 'typed', 'redraw', 'fieldform', 'editor', 'templates'];
+const CORE = ['expr', 'rng', 'store', 'time', 'fight', 'sheet', 'fields', 'refs', 'spec', 'validate', 'assets', 'bgm', 'exits', 'letters', 'outside', 'vn', 'party', 'led-font', 'led', 'tablet', 'calendar', 'calview', 'schedule', 'scenario', 'board', 'messenger', 'msgrapp', 'start', 'castfx', 'castsound', 'stream', 'streamview', 'achieve', 'achview', 'papers', 'paperview', 'gazette', 'gazetteview', 'playroom', 'playroomview', 'playwatch', 'playwatchview', 'arcade', 'arcadeview', 'bond', 'bondview', 'shop', 'quest', 'route', 'map', 'choice', 'secret', 'checkpoint', 'front', 'gauge', 'sample', 'bible', 'patch', 'profile', 'bundle', 'github', 'engine', 'render', 'session', 'diagnose', 'typed', 'redraw', 'fieldform', 'editor', 'templates'];
 const read = (p) => fs.readFileSync(path.join(__dirname, p), 'utf8');
 
 // ── CJS → 브라우저 심 ──────────────────────────────────────

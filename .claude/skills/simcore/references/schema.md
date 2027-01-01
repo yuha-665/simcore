@@ -772,6 +772,34 @@ int/float 라벨에 "계절 (0겨울 1봄 2여름 3가을)"처럼 **한 자리 �
 
 ---
 
+## arcade — 🕹️ 놀이판 (v1.79.0, 옵트인)
+
+```jsonc
+"arcade": {
+  "on": true, "label": "휴게실", "when": "game_day == elapsed and game_item != \"\"", "closed": "식구들이 노는 날에 열려요", "key": "elapsed",
+  "item": "{game_item}", "seats": ["{game_a}", "{game_b}"], "invite": "game_invite", "uninvited": "오늘은 둘이서 노는 판이에요", "me": "매니저", "stand": 0.55, "table": 4,
+  "result": "game_result", "tell": "이 줄이 다음 글에 실려요",
+  "shelf": [{ "name": "트럼프", "icon": "🃏", "when": "it_cards > 0", "games": ["thief", "poker"] }, { "name": "보드게임", "icon": "🎲", "when": "it_board > 0", "note": "화면 없이 이야기로만 놀아요" }],
+  "people": [{ "name": "앤", "when": "ann_in", "color": "#e46a8d", "skill": 0.6, "skills": { "chess": 0.8 }, "nerve": 0.4, "leak": 0.7, "bluff": 0.1, "fit": "주포",
+    "look": { "hair": "#3a2b36", "style": "twin", "suit": "#3b3550", "trim": "#f4e3ea", "skin": "#ffe0cf", "deco": "#3f7bff" },
+    "faces": { "calm": "ann.default", "good": "ann.smile" }, "x": 50, "y": 22, "lines": { "start": ["살살 해 줘."], "win": ["내가 이겼다!"] } }]
+}
+```
+
+- 모듈 `core/arcade.js`(언제 열리고 누가 앉나 · 씨앗 · `state.arcade` · 검증) · `core/arcadeview.js`(판을 고르는 화면) · `core/playroom.js` + `playroomview.js`(여섯 놀이의 규칙과 화면) · `core/playwatch.js` + `playwatchview.js`(게임기 셋). 본보기 `바이오로이드/games.js`, 리수 없이 돌려 보는 맛보기 `바이오로이드/시안/휴게실-놀이-시안.html` · `게임-구경-시안.html`.
+- **모델을 부르지 않는다.** 상대의 수는 규칙 코드가 셈한다. 엔진의 전송 · 응답 단계에도 아무것도 안 얹는다 — 이야기에 가는 길은 `result` 변수 하나뿐이다.
+- 종목(`games`): `omok` 오목 · `chess` 체스 · `thief` 도둑잡기(2~6명) · `poker` 포커(2~6명) · `darts` 다트(2~4명) · `pool` 당구 = 같이 하기 · 대타 맡기기 · 구경하기. `fleet` 함대전 · `race` 경주 · `fight` 격투 = 저절로 겨루는 게임기(끼면 내 쪽도 저절로 움직이고, 함대전만 내 함대를 고른다). `games`를 비운 물건은 이름과 `note`만 보인다.
+- `when`이 거짓이면 판을 못 열고 `closed`가 보인다. `item`을 적으면 그 이름의 물건만 오늘의 것이다(비면 가진 것 전부). `seats`는 한 줄에 한 사람 — 빈 줄과 내 이름은 빠진다. 안 적으면 `people` 가운데 `when`이 참인 사람이 모두 앉는다.
+- `invite`가 거짓이면 [같이 하기] · [대타 맡기기]가 잠기고 `uninvited`가 까닭으로 보인다. 둘이 하는 종목에 셋이면 유저가 상대를 고른다. 카드놀이(도둑잡기 · 포커)는 `table` 자리까지 `people`에서 채운다(`when`이 참인 사람, 씨앗으로 고른다). 다트는 앉은 사람끼리만 한다.
+- **대타** = 유저 자리의 수를 규칙이 `stand` 솜씨로 대신 둔다. 결과 줄에는 유저 이름(`me`)으로 남는다. 판 도중에 켜고 끌 수 있다.
+- `key`가 같은 동안은 같은 날의 판이다 — 「오늘 몇 판」과 씨앗이 이 값에 묶인다. 씨앗 = 채팅 · `key` · 종목 · 몇 판째. 구경하는 판은 화면 없이 먼저 끝까지 돌린 결과와 같아야 한다(`same`).
+- 끝난 판은 `record`가 `state.arcade`(`{ key, n, last, log, tally }`)에 남기고, 어댑터가 `result` 변수에 한 줄을 쓴다(편성표 조작과 같은 길 — 저장 · 상태창 갱신). 답을 받는 중이면 끝날 때까지 기다렸다 쓴다. **비우는 것은 봇의 몫**: 지시문이 `result != ""`일 때 보여 주고 `rules.onTurn`이 비운다(전송 단계에 지시문, 응답 단계에 onTurn).
+- 사람: `skill`(모든 종목) · `skills`(종목마다, 안 적은 종목은 `skill`) · `nerve` 겁 없음 · `leak` 얼굴에 드러남 · `bluff` 거짓 표정 — 전부 0~1. `faces`의 표정은 `calm think hope tense good bad win lose`, 없는 표정은 `calm`, 그림이 없으면 이모지. 눈 자리 `x` · `y`는 관계(bonds)와 같은 셈. `lines`의 때는 `start good bad win lose joker`. `fit`(균형 · 주포 · 실드 · 편대 · 미사일)과 `look`은 게임기에서만 쓴다.
+- 화면은 그림자 뿌리(shadow DOM) 안에 그린다 — 태블릿 CSS와 서로 안 섞이고, 태블릿의 `--sct-*` 색은 물려받는다. 판의 상자는 태블릿을 다시 그려도 옮겨 끼울 뿐이라 안 끊기고, 화면에서 빠지면(다른 앱 · 태블릿 닫기) 멈춰 있는다.
+- 앱: `party.tabs[].panel: "arcade"`(태블릿에서만). `sub` · `badge`를 안 적으면 오늘의 판과, 열렸는데 아직 안 한 판이 있다는 1.
+
+---
+
 ## papers — 🧾 결과 종이 (v1.64.0 · 일력 v1.65.0 · 사진 v1.68.0 · 손편지 v1.73.0, 옵트인)
 
 > 💌 `look: 'letter'`(손편지)만은 화면의 종이가 아니라 **부탁**이다 — 때가 되면 메인 AI가 그 답에서 `<letter from="이름">글</letter>`를 쓰고, `core/letters.js`가 편지지로 바꾼다. 칸은 `from`(쓸 사람들) · `ask`(무엇을) · `title`(편지함에 적힐 까닭). 모은 것은 `state.papers.box`, 다시 읽는 앱은 `party.tabs`의 `panel: 'letters'`. 판정 `docs/plans/2026-12-27-손편지.md`.

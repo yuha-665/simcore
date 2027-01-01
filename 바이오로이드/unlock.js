@@ -20,6 +20,7 @@ const APPS = [
   { id: 'skill', icon: '🎖️', label: '숙련도', how: '누군가의 숙련도가 처음 오르면' },
   { id: 'cast', icon: '📡', label: '방송', when: `${KIT.it} > 0`, how: `[상점]에서 ${KIT.name}를 들이면` },
   { id: 'craft', icon: '🧀', label: '가공실', when: 'upg_craft >= 1', how: '[시설]에서 가공실을 지으면' },
+  { id: 'play', icon: '🕹️', label: '휴게실', when: `game_list != "" and elapsed >= ${U.market}`, how: '[상점]에서 휴게실 오락용품을 하나 들이면 — [시설] 안의 탭' },
   { id: 'town', icon: '🏘️', label: '밀브룩', when: `rank >= ${U.town} or town_sum > 0`, how: `정제소 등급이 「${RANK}」에 올라 밀브룩의 투자 제안이 오면` },
   { id: 'letters', icon: '💌', label: '편지함', when: 'my_seen > 0', how: '내 생일에 식구들의 손편지를 받으면' },
   { id: 'vow', icon: '💍', label: '서약', when: 'vow_cand + vow_n > 0', how: '누군가와 상애가 되면 — [인연] 안의 탭' },

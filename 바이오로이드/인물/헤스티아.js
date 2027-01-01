@@ -78,6 +78,11 @@ module.exports = {
     '첫날에 할 일': ['smile', '첫날은 일요일이야. [주간 배정], [식단], [밭·목장]을 정하고 하루를 마치자. [▶ 이대로 시작]을 눌러 봐. 자, 매니저군! 이제 우리 집이야.'],
   }),
 
+  // 놀이판(games.js) — 휴게실 게임의 솜씨와 버릇(0~1), 게임기 속 모습, 판에서 하는 말. skill 모든 종목 · skills 종목마다 · nerve 겁 없음 · leak 얼굴에 드러남 · bluff 거짓 표정 · fit 함대
+  play: { color: '#5f9cff', skill: 0.4, skills: { thief: 0.45, darts: 0.35 }, nerve: 0.65, leak: 0.8, bluff: 0.1, fit: '실드',
+    look: { hair: '#2a2a3a', style: 'twin', suit: '#3a4a7a', trim: '#ffffff', skin: '#ffe8dc', deco: '#6fb8ff' },
+    say: { start: ['좋아, 매니저군! 내 실력을 보여 줄게!', '자, 덤벼! 봐주기 없기야?'], good: ['후후, 봤지? 이 정도는 한다고!', '됐다! 나 잘했지? 그렇지?'], bad: ['우우, 이건 그… 손이 미끄러진 거야!', '잠깐, 지금 거 다시 하면 안 될까?'], win: ['이겼다! 자, 머리 쓰다듬어 줘도 돼!'], lose: ['뿌우… 그 뭐시기군, 조금은 봐줘도 되잖아.'], joker: ['아, 아무것도 아니야! 진짜야!'] } },
+
   loreKey: 'Hestia, 헤스티아',
   sheet: `### [Character Sheet: Hestia]
 

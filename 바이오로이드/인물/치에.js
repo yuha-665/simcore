@@ -79,6 +79,11 @@ module.exports = {
     '첫날에 할 일': ['relieved', '첫날은 일요일이에요. [주간 배정], [식단], [밭·목장]을 정하고 하루를 마치면 돼요. 준비되셨으면 [▶ 이대로 시작]을 눌러 주세요.'],
   }),
 
+  // 놀이판(games.js) — 휴게실 게임의 솜씨와 버릇(0~1), 게임기 속 모습, 판에서 하는 말. skill 모든 종목 · skills 종목마다 · nerve 겁 없음 · leak 얼굴에 드러남 · bluff 거짓 표정 · fit 함대
+  play: { color: '#8fbf6a', skill: 0.5, skills: { darts: 0.65, pool: 0.55, omok: 0.55 }, nerve: 0.25, leak: 0.6, bluff: 0.05, fit: '실드',
+    look: { hair: '#2b2530', style: 'short', suit: '#4a4038', trim: '#f4e3c0', skin: '#ffe3d3', deco: '#ff9ac8' },
+    say: { start: ['잘 부탁드려요. 혹시 제가 느리면 말씀해 주세요.', '천천히 해도 괜찮을까요?'], good: ['아, 됐어요…! 다행이에요.', '한 땀씩 하니까 되네요.'], bad: ['앗… 죄송해요, 제가 서툴러서.', '괜찮아요, 다시 해 볼게요.'], win: ['제가 이겼나요? …기뻐요. 같이 해 주셔서 감사해요.'], lose: ['졌네요. 그래도 즐거웠어요.'], joker: ['…저, 아무것도 아니에요.'] } },
+
   loreKey: '치에, Chie',
   sheet: `### [Character Sheet: Chie]
 

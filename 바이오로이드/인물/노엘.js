@@ -79,6 +79,11 @@ module.exports = {
     '첫날에 할 일': ['smile', '첫날은 일요일이라 [주간 배정], [식단], [밭·목장]만 정하고 마감해. 이제 [▶ 이대로 시작] 눌러. 나 기다린 거 맞지?'],
   }),
 
+  // 놀이판(games.js) — 휴게실 게임의 솜씨와 버릇(0~1), 게임기 속 모습, 판에서 하는 말. skill 모든 종목 · skills 종목마다 · nerve 겁 없음 · leak 얼굴에 드러남 · bluff 거짓 표정 · fit 함대
+  play: { color: '#ff8fb1', skill: 0.5, skills: { thief: 0.6, poker: 0.55 }, nerve: 0.7, leak: 0.5, bluff: 0.6, fit: '편대',
+    look: { hair: '#ffb3cf', style: 'long', suit: '#4a2438', trim: '#ffd9e6', skin: '#ffe6dc', deco: '#d23b54' },
+    say: { start: ['놀랐어? 나랑 붙는 거야. 진짜? 자신 있어?', '야, 울어도 안 봐준다?'], good: ['봤지? 봤지? 놀랐지? 그랬지?', '이게 바로 그, 호랑이가… 아, 아무튼 내가 잘했다고!'], bad: ['어, 잠깐. 너 지금 내 편 아니었어?', '…흥, 일부러 그런 거거든.'], win: ['내가 이겼다! 자, 누구 편이야? 내 편이지?'], lose: ['…됐어. 안 놀아.'], joker: ['어머, 나 좋은 거 뽑았다~ 부럽지? 부럽지?'] } },
+
   loreKey: '노엘, noel',
   sheet: `### [Character Sheet: Dead Apostle Noel]
 

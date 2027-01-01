@@ -332,6 +332,17 @@ const CASES = [
     want: (go) => { const M = SC.require('schedule'), by = Object.fromEntries(S.vars.map((v) => [v.id, v])), put = (s, day, job) => ({ ...s, vars: { ...s.vars, ...M.applyCrewPick(M.scheduleConfig(S), by, s.vars, 'a', 'day', job, day).changes } });
       const s = put(put(go.state, '화', '꿀'), '금', '꿀'), top = engine.weekPanel(S, s).map((d) => d.text), a = go.night(s), b = go.night(a);
       return { ok: a.vars.a_did === '우유' && b.vars.a_did === '꿀' && top[1].includes('꿀') && top[3].includes('항해자의 날') && s.vars.a_week.join() === '화:꿀,금:꿀', say: '화 · 금을 꿀로 → 월 ' + a.vars.a_did + ' · 화 ' + b.vars.a_did + ' · 맨 위: ' + top.join(' | ') }; } },
+  // 🕹️ 휴게실 놀이판 (rev 67) — 식구들이 벌써 놀이판을 꺼낸 일요일 아침. 태블릿 → 할 일의 🎲 줄(또는 [시설] → [휴게실])에서 바로 연다. 물건마다 하나씩, 끼는 방법이 서로 다르다
+  ...(['b', 'c', 'h'].every((id) => S.vars.some((v) => v.id === id + '_in')) ? [
+    ['69-휴게실-트럼프', '트럼프', '아즈키', '카멜리아', true, 'thief poker', 'ooo'], ['70-휴게실-체스와-오목', '체스·오목 세트', '아즈키', '', true, 'chess omok', 'oox'], ['71-휴게실-다트판', '다트판', '카나타', '아쿠아', false, 'darts', 'xxo'],
+    ['72-휴게실-당구대', '당구대', '카멜리아', '아쿠아', true, 'pool', 'ooo'], ['73-휴게실-게임기', '2인용 게임기', '아즈키', '카나타', true, 'fleet race fight', 'o-o'],
+  ].map(([file, item, a, b, invite, games, ways]) => ({ file, day: 20, woke: true, earned: true, vars: { ...LIVING, ...NEWS, credits: 1500, wk_start: 1500, feed: 40, b_in: true, c_in: true, h_in: true, a_mood: 70, b_mood: 70, c_mood: 70, h_mood: 70, upg_lounge: 3, ...Object.fromEntries(T.games.items.map((x) => ['it_' + x.v, 1])),
+    game_day: 21, game_item: item, game_a: a, game_b: b, game_scene: 1, game_invite: invite, location: '휴게실', weather: '맑음', temp: 19 },
+    want: (go) => { const A = SC.require('arcade'), v = A.arcadeView(S, go.state), g = v.games[0], mark = ['play', 'stand', 'watch'].map((k) => (g[k] ? (g[k].ok ? 'o' : 'x') : '-')).join(''), mode = g.play.ok ? (g.stand ? 'stand' : 'play') : 'watch', t = A.arcadeTable(S, go.state, { game: g.id, mode }, 'save');
+      const told = JSON.parse(JSON.stringify(go.state)), out = A.record(S, told, { game: g.id, line: g.name + ': 시험 삼아 적은 줄.', win: 0, lose: 1, names: t.names }); Object.assign(told.vars, out.changes);
+      const say1 = String(engine.sendPhase(S, go.state, { rng: seededRng('save', 4) }).promptBlock), say2 = String(engine.sendPhase(S, told, { rng: seededRng('save', 4) }).promptBlock);
+      return { ok: v.open && v.item === item && v.games.map((x) => x.id).join(' ') === games && mark === ways && !t.blocked && t.names.includes('매니저') === (mode !== 'watch') && say1.includes('[휴게실 놀이]') && say2.includes('[휴게실 결과]') && say2.includes('시험 삼아 적은 줄') && go.reply(told).vars.game_result === '',
+        say: item + ' — ' + v.players.join(' · ') + (invite ? ' · 손짓함' : ' · 둘이서') + ' · ' + games + ' · 같이/대타/구경 ' + mark + ' · ' + t.names.join(' 대 ') }; } })) : []),
   // 통신판매 — 택배가 온 화요일 아침. 물건이 갈래마다 있어 바로 건네 볼 수 있고, 돈이 있어 더 살 수 있다
   { file: '13-통신판매', day: 15, vars: { ...LIVING, ...NEWS, credits: 900, feed: 2, a_mood: 48, a_cond: 45, it_pudding: 2, it_choco: 1, it_cake: 1, it_gel: 1, it_magazine: 1, parcel: '푸딩 2개 초콜릿 1개 케이크 1개 마사지 젤 1개 성인잡지 1개', gift_what: '푸딩', ...(S.vars.some((v) => v.id === 'b_in') ? { b_in: true, b_mood: 55, b_cond: 60 } : {}), weather: '맑음', temp: 20 },
     want: (go) => { const s = go.inst(go.state, 'give'), up = applyUpgrade(S, s, 'way_cake'); return { ok: s.vars.a_mood === 55 && s.vars.it_pudding === 1 && up.ok && up.changes.credits === 860, say: `아즈키에게 푸딩 → 기분 ${s.vars.a_mood} · 케이크 주문 → ${up.changes?.credits}cr` }; } },

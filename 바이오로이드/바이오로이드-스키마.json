@@ -5224,6 +5224,13 @@
       "quiet": true
     },
     {
+      "id": "game_result",
+      "label": "끝난 판",
+      "type": "text",
+      "init": "",
+      "quiet": true
+    },
+    {
       "id": "side_stage",
       "label": "개인 의뢰",
       "type": "enum",
@@ -5623,6 +5630,13 @@
     {
       "id": "seen_craft",
       "label": "가공실 앱을 봤다",
+      "type": "bool",
+      "init": false,
+      "quiet": true
+    },
+    {
+      "id": "seen_play",
+      "label": "휴게실 앱을 봤다",
       "type": "bool",
       "init": false,
       "quiet": true
@@ -21505,6 +21519,16 @@
       "expr": "seq and un_craft and not seen_craft"
     },
     {
+      "id": "un_play",
+      "label": "휴게실 앱이 열림",
+      "expr": "not seq or (game_list != \"\" and elapsed >= 7)"
+    },
+    {
+      "id": "new_play",
+      "label": "휴게실 앱이 오늘 열림",
+      "expr": "seq and un_play and not seen_play"
+    },
+    {
       "id": "un_town",
       "label": "밀브룩 앱이 열림",
       "expr": "not seq or (rank >= 1 or town_sum > 0)"
@@ -21537,12 +21561,12 @@
     {
       "id": "apps_new",
       "label": "오늘 열린 앱",
-      "expr": "(new_pair ? \"같이 일하기\" : \"\") + (new_bonds ? (new_pair ? \" · \" : \"\") + \"인연\" : \"\") + (new_paper ? (new_pair or new_bonds ? \" · \" : \"\") + \"신문\" : \"\") + (new_medals ? (new_pair or new_bonds or new_paper ? \" · \" : \"\") + \"업적\" : \"\") + (new_trip ? (new_pair or new_bonds or new_paper or new_medals ? \" · \" : \"\") + \"나들이\" : \"\") + (new_map ? (new_pair or new_bonds or new_paper or new_medals or new_trip ? \" · \" : \"\") + \"지도\" : \"\") + (new_works ? (new_pair or new_bonds or new_paper or new_medals or new_trip or new_map ? \" · \" : \"\") + \"시설\" : \"\") + (new_tank ? (new_pair or new_bonds or new_paper or new_medals or new_trip or new_map or new_works ? \" · \" : \"\") + \"배양조\" : \"\") + (new_sky ? (new_pair or new_bonds or new_paper or new_medals or new_trip or new_map or new_works or new_tank ? \" · \" : \"\") + \"일기예보\" : \"\") + (new_cal ? (new_pair or new_bonds or new_paper or new_medals or new_trip or new_map or new_works or new_tank or new_sky ? \" · \" : \"\") + \"달력\" : \"\") + (new_skill ? (new_pair or new_bonds or new_paper or new_medals or new_trip or new_map or new_works or new_tank or new_sky or new_cal ? \" · \" : \"\") + \"숙련도\" : \"\") + (new_cast ? (new_pair or new_bonds or new_paper or new_medals or new_trip or new_map or new_works or new_tank or new_sky or new_cal or new_skill ? \" · \" : \"\") + \"방송\" : \"\") + (new_craft ? (new_pair or new_bonds or new_paper or new_medals or new_trip or new_map or new_works or new_tank or new_sky or new_cal or new_skill or new_cast ? \" · \" : \"\") + \"가공실\" : \"\") + (new_town ? (new_pair or new_bonds or new_paper or new_medals or new_trip or new_map or new_works or new_tank or new_sky or new_cal or new_skill or new_cast or new_craft ? \" · \" : \"\") + \"밀브룩\" : \"\") + (new_letters ? (new_pair or new_bonds or new_paper or new_medals or new_trip or new_map or new_works or new_tank or new_sky or new_cal or new_skill or new_cast or new_craft or new_town ? \" · \" : \"\") + \"편지함\" : \"\") + (new_vow ? (new_pair or new_bonds or new_paper or new_medals or new_trip or new_map or new_works or new_tank or new_sky or new_cal or new_skill or new_cast or new_craft or new_town or new_letters ? \" · \" : \"\") + \"서약\" : \"\")"
+      "expr": "(new_pair ? \"같이 일하기\" : \"\") + (new_bonds ? (new_pair ? \" · \" : \"\") + \"인연\" : \"\") + (new_paper ? (new_pair or new_bonds ? \" · \" : \"\") + \"신문\" : \"\") + (new_medals ? (new_pair or new_bonds or new_paper ? \" · \" : \"\") + \"업적\" : \"\") + (new_trip ? (new_pair or new_bonds or new_paper or new_medals ? \" · \" : \"\") + \"나들이\" : \"\") + (new_map ? (new_pair or new_bonds or new_paper or new_medals or new_trip ? \" · \" : \"\") + \"지도\" : \"\") + (new_works ? (new_pair or new_bonds or new_paper or new_medals or new_trip or new_map ? \" · \" : \"\") + \"시설\" : \"\") + (new_tank ? (new_pair or new_bonds or new_paper or new_medals or new_trip or new_map or new_works ? \" · \" : \"\") + \"배양조\" : \"\") + (new_sky ? (new_pair or new_bonds or new_paper or new_medals or new_trip or new_map or new_works or new_tank ? \" · \" : \"\") + \"일기예보\" : \"\") + (new_cal ? (new_pair or new_bonds or new_paper or new_medals or new_trip or new_map or new_works or new_tank or new_sky ? \" · \" : \"\") + \"달력\" : \"\") + (new_skill ? (new_pair or new_bonds or new_paper or new_medals or new_trip or new_map or new_works or new_tank or new_sky or new_cal ? \" · \" : \"\") + \"숙련도\" : \"\") + (new_cast ? (new_pair or new_bonds or new_paper or new_medals or new_trip or new_map or new_works or new_tank or new_sky or new_cal or new_skill ? \" · \" : \"\") + \"방송\" : \"\") + (new_craft ? (new_pair or new_bonds or new_paper or new_medals or new_trip or new_map or new_works or new_tank or new_sky or new_cal or new_skill or new_cast ? \" · \" : \"\") + \"가공실\" : \"\") + (new_play ? (new_pair or new_bonds or new_paper or new_medals or new_trip or new_map or new_works or new_tank or new_sky or new_cal or new_skill or new_cast or new_craft ? \" · \" : \"\") + \"휴게실\" : \"\") + (new_town ? (new_pair or new_bonds or new_paper or new_medals or new_trip or new_map or new_works or new_tank or new_sky or new_cal or new_skill or new_cast or new_craft or new_play ? \" · \" : \"\") + \"밀브룩\" : \"\") + (new_letters ? (new_pair or new_bonds or new_paper or new_medals or new_trip or new_map or new_works or new_tank or new_sky or new_cal or new_skill or new_cast or new_craft or new_play or new_town ? \" · \" : \"\") + \"편지함\" : \"\") + (new_vow ? (new_pair or new_bonds or new_paper or new_medals or new_trip or new_map or new_works or new_tank or new_sky or new_cal or new_skill or new_cast or new_craft or new_play or new_town or new_letters ? \" · \" : \"\") + \"서약\" : \"\")"
     },
     {
       "id": "apps_open",
       "label": "열린 앱 수",
-      "expr": "(un_pair ? 1 : 0) + (un_bonds ? 1 : 0) + (un_paper ? 1 : 0) + (un_medals ? 1 : 0) + (un_trip ? 1 : 0) + (un_map ? 1 : 0) + (un_works ? 1 : 0) + (un_tank ? 1 : 0) + (un_sky ? 1 : 0) + (un_cal ? 1 : 0) + (un_skill ? 1 : 0) + (un_cast ? 1 : 0) + (un_craft ? 1 : 0) + (un_town ? 1 : 0) + (un_letters ? 1 : 0) + (un_vow ? 1 : 0) + (pl_on ? 1 : 0)"
+      "expr": "(un_pair ? 1 : 0) + (un_bonds ? 1 : 0) + (un_paper ? 1 : 0) + (un_medals ? 1 : 0) + (un_trip ? 1 : 0) + (un_map ? 1 : 0) + (un_works ? 1 : 0) + (un_tank ? 1 : 0) + (un_sky ? 1 : 0) + (un_cal ? 1 : 0) + (un_skill ? 1 : 0) + (un_cast ? 1 : 0) + (un_craft ? 1 : 0) + (un_play ? 1 : 0) + (un_town ? 1 : 0) + (un_letters ? 1 : 0) + (un_vow ? 1 : 0) + (pl_on ? 1 : 0)"
     },
     {
       "id": "promo_idle",
@@ -38208,6 +38232,10 @@
           "expr": "un_craft"
         },
         {
+          "set": "seen_play",
+          "expr": "un_play"
+        },
+        {
           "set": "seen_town",
           "expr": "un_town"
         },
@@ -46570,6 +46598,1266 @@
     ],
     "keep": 8
   },
+  "arcade": {
+    "on": true,
+    "label": "휴게실",
+    "when": "game_day == elapsed and game_item != \"\"",
+    "key": "elapsed",
+    "item": "{game_item}",
+    "seats": [
+      "{game_a}",
+      "{game_b}"
+    ],
+    "invite": "game_invite",
+    "me": "매니저",
+    "stand": 0.55,
+    "table": 4,
+    "result": "game_result",
+    "closed": "{game_list == \"\" ? \"오락용품이 아직 없어요 — [상점]에서 들이면 쉬는 날에 식구들이 꺼내 놀아요\" : (game_day == elapsed ? \"오늘은 다들 놀이판을 안 꺼냈어요\" : ((weekday == \"일\") or holiday ? \"아직 아무도 놀이판을 안 꺼냈어요\" : \"식구들이 노는 날에 열려요 — 일요일과 쉬는 공휴일\"))}",
+    "uninvited": "오늘은 둘이서 노는 판이에요 — 손짓해 부르는 날에 낄 수 있어요",
+    "tell": "이 줄이 다음 글에 실려요",
+    "shelf": [
+      {
+        "name": "트럼프",
+        "icon": "🃏",
+        "when": "it_cards > 0",
+        "games": [
+          "thief",
+          "poker"
+        ]
+      },
+      {
+        "name": "체스·오목 세트",
+        "icon": "♟️",
+        "when": "it_chess > 0",
+        "games": [
+          "chess",
+          "omok"
+        ]
+      },
+      {
+        "name": "보드게임",
+        "icon": "🎲",
+        "when": "(it_board > 0 or cast_goal > 1)",
+        "games": [],
+        "note": "화면 없이 이야기로만 놀아요"
+      },
+      {
+        "name": "다트판",
+        "icon": "🎯",
+        "when": "it_darts > 0",
+        "games": [
+          "darts"
+        ]
+      },
+      {
+        "name": "2인용 게임기",
+        "icon": "🎮",
+        "when": "it_console > 0",
+        "games": [
+          "fleet",
+          "race",
+          "fight"
+        ]
+      },
+      {
+        "name": "노래방 기기",
+        "icon": "🎤",
+        "when": "it_karaoke > 0",
+        "games": [],
+        "note": "화면 없이 이야기로만 놀아요"
+      },
+      {
+        "name": "당구대",
+        "icon": "🎱",
+        "when": "it_pool > 0",
+        "games": [
+          "pool"
+        ]
+      },
+      {
+        "name": "VR 헤드셋",
+        "icon": "🥽",
+        "when": "it_vr > 0",
+        "games": [
+          "fleet",
+          "race",
+          "fight"
+        ]
+      }
+    ],
+    "people": [
+      {
+        "name": "아즈키",
+        "when": "(a_in and a_down == 0 and not a_tank and date_day != \"아즈키\")",
+        "color": "#e46a8d",
+        "skill": 0.68,
+        "skills": {
+          "omok": 0.75,
+          "chess": 0.75,
+          "thief": 0.7,
+          "fleet": 0.7,
+          "darts": 0.55,
+          "fight": 0.45
+        },
+        "nerve": 0.35,
+        "leak": 0.2,
+        "bluff": 0.35,
+        "fit": "균형",
+        "look": {
+          "hair": "#2a2230",
+          "style": "long",
+          "suit": "#3b3550",
+          "trim": "#f4e3ea",
+          "skin": "#ffe0cf",
+          "deco": "#e46a8d"
+        },
+        "faces": {
+          "calm": "azki.nude.default.1",
+          "think": "azki.nude.curious.3",
+          "hope": "azki.nude.smile.3",
+          "tense": "azki.nude.nervous.3",
+          "good": "azki.nude.joyful.3",
+          "bad": "azki.nude.flustered.03",
+          "win": "azki.nude.proud.3",
+          "lose": "azki.nude.sad.3"
+        },
+        "x": 50,
+        "y": 19.2,
+        "lines": {
+          "start": [
+            "아즈키, 봐드리지 않을 거예요.",
+            "규칙은 다 외워 뒀답니다."
+          ],
+          "good": [
+            "후후, 계산대로네요.",
+            "보셨죠? 지금 그거요."
+          ],
+          "bad": [
+            "…지금 건 잊어 주세요.",
+            "이상하네요. 분명 외웠는데."
+          ],
+          "win": [
+            "아즈키가 이겼어요. 상은… 천천히 고를게요."
+          ],
+          "lose": [
+            "……한 판 더요. 아즈키는 침착해요."
+          ],
+          "joker": [
+            "…아무것도 아니에요. 정말로요."
+          ]
+        }
+      },
+      {
+        "name": "카나타",
+        "when": "(b_in and b_down == 0 and not b_tank and date_day != \"카나타\")",
+        "color": "#7fb8ff",
+        "skill": 0.45,
+        "skills": {
+          "darts": 0.3,
+          "pool": 0.3,
+          "fight": 0.7,
+          "race": 0.55
+        },
+        "nerve": 0.7,
+        "leak": 0.75,
+        "bluff": 0.1,
+        "fit": "편대",
+        "look": {
+          "hair": "#dfeeff",
+          "style": "short",
+          "suit": "#2b3f6e",
+          "trim": "#ffd75e",
+          "skin": "#ffe6d8",
+          "deco": "#ffd75e"
+        },
+        "faces": {
+          "calm": "kanata.nude.default.3",
+          "think": "kanata.nude.curious.3",
+          "hope": "kanata.nude.smile.3",
+          "tense": "kanata.nude.nervous.3",
+          "good": "kanata.nude.joyful.3",
+          "bad": "kanata.nude.flustered.3",
+          "win": "kanata.nude.proud.3",
+          "lose": "kanata.nude.sad.3"
+        },
+        "x": 52.3,
+        "y": 22.9,
+        "lines": {
+          "start": [
+            "좋아, 한다면 제대로 한다! 준비됐어?",
+            "잠깐, 규칙 한 번만 더 말해 줘. 빨리!"
+          ],
+          "good": [
+            "어? 됐다! 지금 된 거 맞지?",
+            "봤어? 방금 그거 봤어?"
+          ],
+          "bad": [
+            "에엑, 왜?! 이상하잖아 이거!",
+            "아, 힘이 너무 들어갔다…"
+          ],
+          "win": [
+            "이겼다! 이건 실력이야, 실력!"
+          ],
+          "lose": [
+            "으으, 분하다. 다음엔 진짜 안 져."
+          ],
+          "joker": [
+            "아무것도 아니야! 진짜 아무것도 아니라니까?!"
+          ]
+        }
+      },
+      {
+        "name": "아쿠아",
+        "when": "(c_in and c_down == 0 and not c_tank and date_day != \"아쿠아\")",
+        "color": "#3fa9f5",
+        "skill": 0.3,
+        "skills": {
+          "darts": 0.35,
+          "pool": 0.32
+        },
+        "nerve": 0.95,
+        "leak": 0.95,
+        "bluff": 0,
+        "fit": "주포",
+        "look": {
+          "hair": "#6fc4ff",
+          "style": "long",
+          "suit": "#27417e",
+          "trim": "#ffd75e",
+          "skin": "#ffe3d3",
+          "deco": "#3f7bff"
+        },
+        "faces": {
+          "calm": "aqua.nude.default",
+          "think": "aqua.nude.curious.3",
+          "hope": "aqua.nude.smile.3",
+          "tense": "aqua.nude.nervous.3",
+          "good": "aqua.nude.joyful.3",
+          "bad": "aqua.nude.flustered.3",
+          "win": "aqua.nude.proud.3",
+          "lose": "aqua.nude.sad.3"
+        },
+        "x": 49.2,
+        "y": 21,
+        "lines": {
+          "start": [
+            "이 아쿠아를 이길 수 있을 것 같아?",
+            "지는 사람이 간식 사기다!"
+          ],
+          "good": [
+            "봤지? 봤지?! 칭찬해도 돼!",
+            "이게 바로 실력이라는 거야!"
+          ],
+          "bad": [
+            "잠깐만! 지금 거 무효! 무효야!",
+            "왜 나한테만 그래!"
+          ],
+          "win": [
+            "역시 나야! 오늘 술은 네가 사는 거다?"
+          ],
+          "lose": [
+            "으아앙, 한 판만 더! 제발!"
+          ],
+          "joker": [
+            "아, 아무것도 안 뽑았거든?! 진짜거든?!"
+          ]
+        }
+      },
+      {
+        "name": "초텐쨩",
+        "when": "(d_in and d_down == 0 and not d_tank and date_day != \"초텐쨩\")",
+        "color": "#ff7ac8",
+        "skill": 0.5,
+        "skills": {
+          "poker": 0.6,
+          "thief": 0.55,
+          "fight": 0.6,
+          "race": 0.6,
+          "fleet": 0.55
+        },
+        "nerve": 0.65,
+        "leak": 0.65,
+        "bluff": 0.6,
+        "fit": "미사일",
+        "look": {
+          "hair": "#cfd8ff",
+          "style": "twin",
+          "suit": "#3a2d5c",
+          "trim": "#ff9ad5",
+          "skin": "#ffe6dc",
+          "deco": "#7ad0ff"
+        },
+        "faces": {
+          "calm": "kangel.nude.default.1",
+          "think": "kangel.nude.curious.3",
+          "hope": "kangel.nude.smile.3",
+          "tense": "kangel.nude.nervous.3",
+          "good": "kangel.nude.joyful.3",
+          "bad": "kangel.nude.flustered.3",
+          "win": "kangel.nude.proud.3",
+          "lose": "kangel.nude.sad.3"
+        },
+        "x": 50,
+        "y": 24.6,
+        "lines": {
+          "start": [
+            "초텐쨩 강림~! 오늘의 승리도 내 거야♡",
+            "다들 살살 해 줘? …아니, 솔직히 말하면 내가 이길 거지만."
+          ],
+          "good": [
+            "꺄, 천재 아니야? 더 칭찬해 줘!",
+            "이게 바로 인터넷 엔젤의 가호!"
+          ],
+          "bad": [
+            "에, 잠깐. 지금 건 방송이었으면 잘랐어.",
+            "…솔직히 말하면 좀 짜증 나."
+          ],
+          "win": [
+            "이겼다♡ 좋아요랑 칭찬, 잔뜩 부탁해!"
+          ],
+          "lose": [
+            "흐엥, 한 판만 더 해 줘. 가지 마, 응?"
+          ],
+          "joker": [
+            "에헤헤, 좋은 카드네~ …아니, 솔직히 말하면 최악이야."
+          ]
+        }
+      },
+      {
+        "name": "슈엔",
+        "when": "(e_in and e_down == 0 and not e_tank and date_day != \"슈엔\")",
+        "color": "#9a5cff",
+        "skill": 0.68,
+        "skills": {
+          "chess": 0.8,
+          "fleet": 0.8,
+          "race": 0.5,
+          "fight": 0.5,
+          "darts": 0.6
+        },
+        "nerve": 0.75,
+        "leak": 0.55,
+        "bluff": 0.3,
+        "fit": "주포",
+        "look": {
+          "hair": "#2a2038",
+          "style": "short",
+          "suit": "#2b2340",
+          "trim": "#d6b6ff",
+          "skin": "#ffe3d6",
+          "deco": "#ffd75e"
+        },
+        "faces": {
+          "calm": "syuen.nude.default.1",
+          "think": "syuen.nude.curious.3",
+          "hope": "syuen.nude.smile.3",
+          "tense": "syuen.nude.nervous.3",
+          "good": "syuen.nude.joyful.3",
+          "bad": "syuen.nude.flustered.3",
+          "win": "syuen.nude.proud.3",
+          "lose": "syuen.nude.sad.3"
+        },
+        "x": 51.5,
+        "y": 22.9,
+        "lines": {
+          "start": [
+            "하아? 나한테 덤빈다고? 좋아, 후회하지 마.",
+            "흥, 숫자 싸움이면 내가 이겨."
+          ],
+          "good": [
+            "흥! 당연한 결과야.",
+            "봤지? 계산대로라고."
+          ],
+          "bad": [
+            "하아?! 지금 건 판이 이상한 거야!",
+            "…누가 옆에서 떠들었잖아!"
+          ],
+          "win": [
+            "흥, 이 정도는 기본이지. …뭐, 나쁘진 않았어."
+          ],
+          "lose": [
+            "이건 무효야! 한 판 더 해, 당장!"
+          ],
+          "joker": [
+            "…흥, 아무것도 아냐. 보지 마."
+          ]
+        }
+      },
+      {
+        "name": "푸리나",
+        "when": "(f_in and f_down == 0 and not f_tank and date_day != \"푸리나\")",
+        "color": "#5b7cf0",
+        "skill": 0.45,
+        "skills": {
+          "chess": 0.5,
+          "thief": 0.4,
+          "darts": 0.4
+        },
+        "nerve": 0.6,
+        "leak": 0.7,
+        "bluff": 0.5,
+        "fit": "실드",
+        "look": {
+          "hair": "#e8f1ff",
+          "style": "long",
+          "suit": "#1f2c5c",
+          "trim": "#f4f6ff",
+          "skin": "#ffe8dc",
+          "deco": "#26408f"
+        },
+        "faces": {
+          "calm": "furina.nude.default.3",
+          "think": "furina.nude.curious.3",
+          "hope": "furina.nude.smile.3",
+          "tense": "furina.nude.nervous.3",
+          "good": "furina.nude.joyful.3",
+          "bad": "furina.nude.flustered.3",
+          "win": "furina.nude.proud.3",
+          "lose": "furina.nude.sad.3"
+        },
+        "x": 51.5,
+        "y": 22.9,
+        "lines": {
+          "start": [
+            "후후, 막이 올랐군! 주연은 물론 나야.",
+            "관객석은 준비됐지?"
+          ],
+          "good": [
+            "오호, 대본대로야!",
+            "박수는 아껴 두지 말고!"
+          ],
+          "bad": [
+            "이, 이것도 다 대본에 있는 장면이야!",
+            "조명 탓이야, 조명!"
+          ],
+          "win": [
+            "박수! 앙코르는 케이크로 받지."
+          ],
+          "lose": [
+            "비극의 주인공도… 나쁘지 않네. 훌쩍."
+          ],
+          "joker": [
+            "오호…! 아, 아니, 평범한 카드야. 아주 평범해!"
+          ]
+        }
+      },
+      {
+        "name": "반디",
+        "when": "(g_in and g_down == 0 and not g_tank and date_day != \"반디\")",
+        "color": "#35b89a",
+        "skill": 0.55,
+        "skills": {
+          "darts": 0.78,
+          "pool": 0.66,
+          "fight": 0.75,
+          "fleet": 0.7,
+          "race": 0.6
+        },
+        "nerve": 0.45,
+        "leak": 0.45,
+        "bluff": 0.05,
+        "fit": "균형",
+        "look": {
+          "hair": "#c9d3dc",
+          "style": "long",
+          "suit": "#2c4a52",
+          "trim": "#f2c75c",
+          "skin": "#ffe6d8"
+        },
+        "faces": {
+          "calm": "firefly.nude.default.1",
+          "think": "firefly.nude.curious.3",
+          "hope": "firefly.nude.smile.3",
+          "tense": "firefly.nude.nervous.3",
+          "good": "firefly.nude.joyful.3",
+          "bad": "firefly.nude.flustered.3",
+          "win": "firefly.nude.proud.3",
+          "lose": "firefly.nude.sad.3"
+        },
+        "x": 49.7,
+        "y": 20.8,
+        "lines": {
+          "start": [
+            "잘 부탁해. 살살 하지는 않을게.",
+            "응, 준비됐어."
+          ],
+          "good": [
+            "아, 됐다. …기뻐.",
+            "응. 지금이야."
+          ],
+          "bad": [
+            "괜찮아. 아직 안 끝났어.",
+            "앗… 거기 있었구나."
+          ],
+          "win": [
+            "이겼다…! 같이 해 줘서 고마워."
+          ],
+          "lose": [
+            "졌네. 그래도 재밌었어. 또 하자."
+          ],
+          "joker": [
+            "…지금 물러서면 아무도 안 다쳐."
+          ]
+        }
+      },
+      {
+        "name": "카멜리아",
+        "when": "(h_in and h_down == 0 and not h_tank and date_day != \"카멜리아\")",
+        "color": "#d23b54",
+        "skill": 0.7,
+        "skills": {
+          "thief": 0.8,
+          "poker": 0.85,
+          "darts": 0.8,
+          "pool": 0.8,
+          "chess": 0.6,
+          "fight": 0.8
+        },
+        "nerve": 0.8,
+        "leak": 0.1,
+        "bluff": 0.85,
+        "fit": "미사일",
+        "look": {
+          "hair": "#f1ecf0",
+          "style": "twin",
+          "suit": "#2a1c2c",
+          "trim": "#d23b54",
+          "skin": "#ffe6dc",
+          "deco": "#1b1420"
+        },
+        "faces": {
+          "calm": "camellya.nude.default.1",
+          "think": "camellya.nude.curious.3",
+          "hope": "camellya.nude.smile.3",
+          "tense": "camellya.nude.nervous.3",
+          "good": "camellya.nude.joyful.3",
+          "bad": "camellya.nude.flustered.3",
+          "win": "camellya.nude.proud.3",
+          "lose": "camellya.nude.sad.3"
+        },
+        "x": 53.2,
+        "y": 23.7,
+        "lines": {
+          "start": [
+            "시시하게 끝내지 마, 응?",
+            "이기면 뭐 해 줄 거야?"
+          ],
+          "good": [
+            "어머, 그걸 놔뒀네?",
+            "후후, 잡았다."
+          ],
+          "bad": [
+            "흐응… 제법이잖아.",
+            "재밌어지네."
+          ],
+          "win": [
+            "벌써 끝? 난 이제 잠이 깼는데."
+          ],
+          "lose": [
+            "졌네. 좋아, 이번엔 네 소원 들어줄게."
+          ],
+          "joker": [
+            "후후, 좋은 거 뽑았다. …궁금해?"
+          ]
+        }
+      },
+      {
+        "name": "노엘",
+        "when": "(i_in and i_down == 0 and not i_tank and date_day != \"노엘\")",
+        "color": "#ff8fb1",
+        "skill": 0.5,
+        "skills": {
+          "thief": 0.6,
+          "poker": 0.55
+        },
+        "nerve": 0.7,
+        "leak": 0.5,
+        "bluff": 0.6,
+        "fit": "편대",
+        "look": {
+          "hair": "#ffb3cf",
+          "style": "long",
+          "suit": "#4a2438",
+          "trim": "#ffd9e6",
+          "skin": "#ffe6dc",
+          "deco": "#d23b54"
+        },
+        "faces": {
+          "calm": "noel.nude.default.1",
+          "think": "noel.nude.curious.3",
+          "hope": "noel.nude.smile.3",
+          "tense": "noel.nude.nervous.3",
+          "good": "noel.nude.joyful.3",
+          "bad": "noel.nude.flustered.3",
+          "win": "noel.nude.proud.3",
+          "lose": "noel.nude.sad.3"
+        },
+        "x": 50,
+        "y": 21,
+        "lines": {
+          "start": [
+            "놀랐어? 나랑 붙는 거야. 진짜? 자신 있어?",
+            "야, 울어도 안 봐준다?"
+          ],
+          "good": [
+            "봤지? 봤지? 놀랐지? 그랬지?",
+            "이게 바로 그, 호랑이가… 아, 아무튼 내가 잘했다고!"
+          ],
+          "bad": [
+            "어, 잠깐. 너 지금 내 편 아니었어?",
+            "…흥, 일부러 그런 거거든."
+          ],
+          "win": [
+            "내가 이겼다! 자, 누구 편이야? 내 편이지?"
+          ],
+          "lose": [
+            "…됐어. 안 놀아."
+          ],
+          "joker": [
+            "어머, 나 좋은 거 뽑았다~ 부럽지? 부럽지?"
+          ]
+        }
+      },
+      {
+        "name": "리아무",
+        "when": "(j_in and j_down == 0 and not j_tank and date_day != \"리아무\")",
+        "color": "#ff6fae",
+        "skill": 0.4,
+        "skills": {
+          "fight": 0.55,
+          "race": 0.5
+        },
+        "nerve": 0.6,
+        "leak": 0.85,
+        "bluff": 0.15,
+        "fit": "미사일",
+        "look": {
+          "hair": "#ff9ac8",
+          "style": "short",
+          "suit": "#3a3048",
+          "trim": "#7ad0ff",
+          "skin": "#ffe6dc",
+          "deco": "#7ad0ff"
+        },
+        "faces": {
+          "calm": "riamu.nude.default.1",
+          "think": "riamu.nude.curious.3",
+          "hope": "riamu.nude.smile.3",
+          "tense": "riamu.nude.nervous.3",
+          "good": "riamu.nude.joyful.3",
+          "bad": "riamu.nude.flustered.3",
+          "win": "riamu.nude.proud.3",
+          "lose": "riamu.nude.sad.3"
+        },
+        "x": 50,
+        "y": 21,
+        "lines": {
+          "start": [
+            "리아무 등판! 오늘이야말로 인생 역전 각!",
+            "어차피 질 거 알지만 일단 간다…"
+          ],
+          "good": [
+            "오, 이거 떡상? 떡상이지?",
+            "봤냐! 리아무도 하면 한다고!"
+          ],
+          "bad": [
+            "아 망했어, 인생 끝났어.",
+            "역시 나 같은 게 나대면 안 됐어…"
+          ],
+          "win": [
+            "이겼어?! 진짜?! 칭찬해 주신 분 평생 모시겠습니다!"
+          ],
+          "lose": [
+            "응 알았어, 예상했어. 그래도 끝까지는 했다?"
+          ],
+          "joker": [
+            "아니 왜 나한테만 이런 게 와?! 불공평해!"
+          ]
+        }
+      },
+      {
+        "name": "모야모",
+        "when": "(k_in and k_down == 0 and not k_tank and date_day != \"모야모\")",
+        "color": "#c77dff",
+        "skill": 0.55,
+        "skills": {
+          "thief": 0.65,
+          "poker": 0.6,
+          "race": 0.65
+        },
+        "nerve": 0.65,
+        "leak": 0.3,
+        "bluff": 0.65,
+        "fit": "편대",
+        "look": {
+          "hair": "#ff9ad5",
+          "style": "twin",
+          "suit": "#2d2a5c",
+          "trim": "#ffe45c",
+          "skin": "#ffe6dc",
+          "deco": "#7ad0ff"
+        },
+        "faces": {
+          "calm": "iono.nude.default.1",
+          "think": "iono.nude.curious.3",
+          "hope": "iono.nude.smile.3",
+          "tense": "iono.nude.nervous.3",
+          "good": "iono.nude.joyful.3",
+          "bad": "iono.nude.flustered.3",
+          "win": "iono.nude.proud.3",
+          "lose": "iono.nude.sad.3"
+        },
+        "x": 50,
+        "y": 21,
+        "lines": {
+          "start": [
+            "헬로 봉주르 니하오~ 모야모의 게임 시간이에요!",
+            "니시시~ 살살 부탁해?"
+          ],
+          "good": [
+            "니시시~ 찌릿찌릿하게 들어갔지?",
+            "보셨나요 여러분~ 이것이 모야모랍니다!"
+          ],
+          "bad": [
+            "어라라, 방전됐네~",
+            "음, 이건 편집해 줘!"
+          ],
+          "win": [
+            "니시시~ 이겼다! 박수는 모야모에게~"
+          ],
+          "lose": [
+            "졌네~ 그럼 벌칙 대신 소풍 어때?"
+          ],
+          "joker": [
+            "니시시~ 뭐가 나왔을까요~?"
+          ]
+        }
+      },
+      {
+        "name": "아로나",
+        "when": "(l_in and l_down == 0 and not l_tank and date_day != \"아로나\")",
+        "color": "#6fc8ff",
+        "skill": 0.58,
+        "skills": {
+          "chess": 0.7,
+          "omok": 0.7,
+          "fleet": 0.65,
+          "darts": 0.4,
+          "pool": 0.4
+        },
+        "nerve": 0.5,
+        "leak": 0.8,
+        "bluff": 0.05,
+        "fit": "실드",
+        "look": {
+          "hair": "#8fd0ff",
+          "style": "short",
+          "suit": "#2d4a7a",
+          "trim": "#ffffff",
+          "skin": "#ffe8dc",
+          "deco": "#ff9ac8"
+        },
+        "faces": {
+          "calm": "arona.nude.default.1",
+          "think": "arona.nude.curious.3",
+          "hope": "arona.nude.smile.3",
+          "tense": "arona.nude.nervous.3",
+          "good": "arona.nude.joyful.3",
+          "bad": "arona.nude.flustered.3",
+          "win": "arona.nude.proud.3",
+          "lose": "arona.nude.sad.3"
+        },
+        "x": 50,
+        "y": 21,
+        "lines": {
+          "start": [
+            "매니저님, 슈퍼 아로나의 실력을 보여 드릴게요!",
+            "준비됐어요. 잘 부탁드립니다!"
+          ],
+          "good": [
+            "에헴, 계산대로예요!",
+            "보셨어요? 방금 슈퍼 아로나였죠?"
+          ],
+          "bad": [
+            "아우, 방금 건 실수였거든요!",
+            "잠깐만요, 다시 계산해 볼게요…"
+          ],
+          "win": [
+            "이겼어요! 상으로 딸기우유 주시는 거죠?"
+          ],
+          "lose": [
+            "으으… 졸려서 그랬거든요! 다음엔 이길 거예요."
+          ],
+          "joker": [
+            "아, 아무것도 아니에요! 정말이거든요!"
+          ]
+        }
+      },
+      {
+        "name": "치에",
+        "when": "(m_in and m_down == 0 and not m_tank and date_day != \"치에\")",
+        "color": "#8fbf6a",
+        "skill": 0.5,
+        "skills": {
+          "darts": 0.65,
+          "pool": 0.55,
+          "omok": 0.55
+        },
+        "nerve": 0.25,
+        "leak": 0.6,
+        "bluff": 0.05,
+        "fit": "실드",
+        "look": {
+          "hair": "#2b2530",
+          "style": "short",
+          "suit": "#4a4038",
+          "trim": "#f4e3c0",
+          "skin": "#ffe3d3",
+          "deco": "#ff9ac8"
+        },
+        "faces": {
+          "calm": "chie.nude.default.1",
+          "think": "chie.nude.curious.3",
+          "hope": "chie.nude.smile.3",
+          "tense": "chie.nude.nervous.3",
+          "good": "chie.nude.joyful.3",
+          "bad": "chie.nude.flustered.3",
+          "win": "chie.nude.proud.3",
+          "lose": "chie.nude.sad.3"
+        },
+        "x": 50,
+        "y": 21,
+        "lines": {
+          "start": [
+            "잘 부탁드려요. 혹시 제가 느리면 말씀해 주세요.",
+            "천천히 해도 괜찮을까요?"
+          ],
+          "good": [
+            "아, 됐어요…! 다행이에요.",
+            "한 땀씩 하니까 되네요."
+          ],
+          "bad": [
+            "앗… 죄송해요, 제가 서툴러서.",
+            "괜찮아요, 다시 해 볼게요."
+          ],
+          "win": [
+            "제가 이겼나요? …기뻐요. 같이 해 주셔서 감사해요."
+          ],
+          "lose": [
+            "졌네요. 그래도 즐거웠어요."
+          ],
+          "joker": [
+            "…저, 아무것도 아니에요."
+          ]
+        }
+      },
+      {
+        "name": "카에데",
+        "when": "(n_in and n_down == 0 and not n_tank and date_day != \"카에데\")",
+        "color": "#5fae8a",
+        "skill": 0.6,
+        "skills": {
+          "poker": 0.75,
+          "thief": 0.7
+        },
+        "nerve": 0.55,
+        "leak": 0.1,
+        "bluff": 0.6,
+        "fit": "균형",
+        "look": {
+          "hair": "#7a8f6a",
+          "style": "short",
+          "suit": "#2f4a40",
+          "trim": "#e8f0d8",
+          "skin": "#ffe6dc",
+          "deco": "#4f8fd0"
+        },
+        "faces": {
+          "calm": "kaede.nude.default.1",
+          "think": "kaede.nude.curious.3",
+          "hope": "kaede.nude.smile.3",
+          "tense": "kaede.nude.nervous.3",
+          "good": "kaede.nude.joyful.3",
+          "bad": "kaede.nude.flustered.3",
+          "win": "kaede.nude.proud.3",
+          "lose": "kaede.nude.sad.3"
+        },
+        "x": 50,
+        "y": 21,
+        "lines": {
+          "start": [
+            "카드를 잡으니 이길 것 같은 카—드네요. 후후.",
+            "천천히 하죠. 저는 느긋한 편이라서요."
+          ],
+          "good": [
+            "어머, 들어갔네요. 후후.",
+            "이건 제법… 그렇죠?"
+          ],
+          "bad": [
+            "어라. 한잔이 모자랐을지도 모르겠네요.",
+            "이런, 판이 판판하지 않네요. …후후."
+          ],
+          "win": [
+            "이겼네요. 한잔 사 주시는 거죠? 우후후."
+          ],
+          "lose": [
+            "졌네요. 진 김에 한잔할까요."
+          ],
+          "joker": [
+            "…좋은 카드네요. 조크가 아니라요. 후후."
+          ]
+        }
+      },
+      {
+        "name": "마린",
+        "when": "(o_in and o_down == 0 and not o_tank and date_day != \"마린\")",
+        "color": "#e0453a",
+        "skill": 0.5,
+        "skills": {
+          "chess": 0.4,
+          "poker": 0.55,
+          "darts": 0.45,
+          "race": 0.65,
+          "fight": 0.65
+        },
+        "nerve": 0.7,
+        "leak": 0.55,
+        "bluff": 0.4,
+        "fit": "주포",
+        "look": {
+          "hair": "#c8323a",
+          "style": "twin",
+          "suit": "#3a1f2a",
+          "trim": "#f2c75c",
+          "skin": "#ffdcc4",
+          "deco": "#f2c75c"
+        },
+        "faces": {
+          "calm": "marine.nude.default.1",
+          "think": "marine.nude.curious.3",
+          "hope": "marine.nude.smile.3",
+          "tense": "marine.nude.nervous.3",
+          "good": "marine.nude.joyful.3",
+          "bad": "marine.nude.flustered.3",
+          "win": "marine.nude.proud.3",
+          "lose": "marine.nude.sad.3"
+        },
+        "x": 50,
+        "y": 21,
+        "lines": {
+          "start": [
+            "고전 게임은 마린한테 맡겨 주세용~",
+            "출항이다! 영차!"
+          ],
+          "good": [
+            "이것이 연륜… 아니, 경험이다!",
+            "보였다, 승리의 항로!"
+          ],
+          "bad": [
+            "노 대미지! 노 대미지라고!",
+            "방금 건 손목이 삐끗한 거야."
+          ],
+          "win": [
+            "선장의 승리! 영차, 축배다!"
+          ],
+          "lose": [
+            "장비 탓이야. 이건 장비 탓."
+          ],
+          "joker": [
+            "하하… 뭐, 뭐 어때! 노 대미지!"
+          ]
+        }
+      },
+      {
+        "name": "쿄우카",
+        "when": "(p_in and p_down == 0 and not p_tank and date_day != \"쿄우카\")",
+        "color": "#8a6fe0",
+        "skill": 0.62,
+        "skills": {
+          "chess": 0.75,
+          "omok": 0.7,
+          "darts": 0.55
+        },
+        "nerve": 0.4,
+        "leak": 0.7,
+        "bluff": 0.1,
+        "fit": "실드",
+        "look": {
+          "hair": "#7a5fc0",
+          "style": "twin",
+          "suit": "#2d2a50",
+          "trim": "#9fd0ff",
+          "skin": "#ffe6dc",
+          "deco": "#ffe45c"
+        },
+        "faces": {
+          "calm": "kyouka.nude.default.1",
+          "think": "kyouka.nude.curious.3",
+          "hope": "kyouka.nude.smile.3",
+          "tense": "kyouka.nude.nervous.3",
+          "good": "kyouka.nude.joyful.3",
+          "bad": "kyouka.nude.flustered.3",
+          "win": "kyouka.nude.proud.3",
+          "lose": "kyouka.nude.sad.3"
+        },
+        "x": 50,
+        "y": 21,
+        "lines": {
+          "start": [
+            "규칙은 확인하셨나요? 반칙은 안 돼요.",
+            "저는 봐드리지 않아요. 잘 부탁드려요."
+          ],
+          "good": [
+            "연습한 대로예요.",
+            "보, 보셨나요? 지금 건 실력이에요."
+          ],
+          "bad": [
+            "그, 그건 무슨 의도인가요?!",
+            "…다시 연습해 올게요."
+          ],
+          "win": [
+            "제가 이겼어요. …치, 칭찬은 됐어요!"
+          ],
+          "lose": [
+            "분해요. 다음엔 꼭 이길 거예요."
+          ],
+          "joker": [
+            "아무것도 아니에요! 보지 마세요!"
+          ]
+        }
+      },
+      {
+        "name": "모모카",
+        "when": "(q_in and q_down == 0 and not q_tank and date_day != \"모모카\")",
+        "color": "#e8c14a",
+        "skill": 0.5,
+        "skills": {
+          "chess": 0.6,
+          "darts": 0.35
+        },
+        "nerve": 0.5,
+        "leak": 0.35,
+        "bluff": 0.5,
+        "fit": "균형",
+        "look": {
+          "hair": "#f2d98a",
+          "style": "short",
+          "suit": "#5a3a4a",
+          "trim": "#fff3c4",
+          "skin": "#ffe8dc",
+          "deco": "#8fd0a0"
+        },
+        "faces": {
+          "calm": "momoka.nude.default.1",
+          "think": "momoka.nude.curious.2",
+          "hope": "momoka.nude.smile.2",
+          "tense": "momoka.nude.nervous.2",
+          "good": "momoka.nude.joyful.2",
+          "bad": "momoka.nude.flustered.2",
+          "win": "momoka.nude.proud.2",
+          "lose": "momoka.nude.sad.2"
+        },
+        "x": 50,
+        "y": 21,
+        "lines": {
+          "start": [
+            "우훗, 이 모모카가 상대해 드리지요.",
+            "살살 해 주시와요?"
+          ],
+          "good": [
+            "어머, 잘되었네요. 우훗.",
+            "이 정도는 숙녀의 소양이랍니다."
+          ],
+          "bad": [
+            "…이, 이런 건 처음이라 그렇답니다.",
+            "다시 한 번, 제 손으로 하겠어요."
+          ],
+          "win": [
+            "우훗, 모모카의 승리랍니다. 차 한 잔 부탁드려도 될까요?"
+          ],
+          "lose": [
+            "분하지만… 다음에는 꼭 해내겠어요."
+          ],
+          "joker": [
+            "어머. …아무것도 아니랍니다, 우훗."
+          ]
+        }
+      },
+      {
+        "name": "미카",
+        "when": "(r_in and r_down == 0 and not r_tank and date_day != \"미카\")",
+        "color": "#ff6fa8",
+        "skill": 0.58,
+        "skills": {
+          "darts": 0.65,
+          "pool": 0.65
+        },
+        "nerve": 0.7,
+        "leak": 0.5,
+        "bluff": 0.45,
+        "fit": "편대",
+        "look": {
+          "hair": "#ff8fc0",
+          "style": "pony",
+          "suit": "#3a2848",
+          "trim": "#ffe45c",
+          "skin": "#ffe6dc",
+          "deco": "#ffe45c"
+        },
+        "faces": {
+          "calm": "mika.nude.default.1",
+          "think": "mika.nude.curious.3",
+          "hope": "mika.nude.smile.3",
+          "tense": "mika.nude.nervous.3",
+          "good": "mika.nude.joyful.3",
+          "bad": "mika.nude.flustered.3",
+          "win": "mika.nude.proud.3",
+          "lose": "mika.nude.sad.3"
+        },
+        "x": 50,
+        "y": 21,
+        "lines": {
+          "start": [
+            "넘버원은 내 거야. 그렇지? 응?",
+            "연습해 왔거든. 각오해★"
+          ],
+          "good": [
+            "봤지? 이게 넘버원이야★",
+            "좋아, 느낌 왔어!"
+          ],
+          "bad": [
+            "잠, 잠깐만! 지금 건 손톱이 걸린 거야.",
+            "으, 아직 연습이 모자랐나…"
+          ],
+          "win": [
+            "역시 넘버원★ 어때, 멋있었지? 응?"
+          ],
+          "lose": [
+            "분해! 연습해서 다시 올 테니까 기다려."
+          ],
+          "joker": [
+            "아무것도 아니거든? …진짜야, 응."
+          ]
+        }
+      },
+      {
+        "name": "이리야",
+        "when": "(s_in and s_down == 0 and not s_tank and date_day != \"이리야\")",
+        "color": "#e05a6a",
+        "skill": 0.45,
+        "skills": {
+          "fight": 0.6,
+          "race": 0.55,
+          "thief": 0.4
+        },
+        "nerve": 0.45,
+        "leak": 0.85,
+        "bluff": 0.05,
+        "fit": "미사일",
+        "look": {
+          "hair": "#f4f0f6",
+          "style": "long",
+          "suit": "#5a3048",
+          "trim": "#ffd9e6",
+          "skin": "#ffe8dc",
+          "deco": "#e05a6a"
+        },
+        "faces": {
+          "calm": "illya.nude.default.1",
+          "think": "illya.nude.curious.3",
+          "hope": "illya.nude.smile.3",
+          "tense": "illya.nude.nervous.3",
+          "good": "illya.nude.joyful.3",
+          "bad": "illya.nude.flustered.3",
+          "win": "illya.nude.proud.3",
+          "lose": "illya.nude.sad.3"
+        },
+        "x": 50,
+        "y": 21,
+        "lines": {
+          "start": [
+            "좋아, 해 보자! 만화에선 이럴 때 주인공이 이기거든.",
+            "자, 잘 부탁해! …긴장되네."
+          ],
+          "good": [
+            "해냈다! 지금 거 완전 필살기였지?",
+            "에헤헤, 실력 봤어?"
+          ],
+          "bad": [
+            "에에~?! 잠깐만! 뭐야 그게!",
+            "아, 아니거든! 일부러 그런 거거든!"
+          ],
+          "win": [
+            "이겼다! 이게 바로 주인공의 힘!"
+          ],
+          "lose": [
+            "으으, 졌어… 한 판 더 하면 안 돼?"
+          ],
+          "joker": [
+            "아, 아니거든! 이상한 거 안 뽑았거든!"
+          ]
+        }
+      },
+      {
+        "name": "헤스티아",
+        "when": "(t_in and t_down == 0 and not t_tank and date_day != \"헤스티아\")",
+        "color": "#5f9cff",
+        "skill": 0.4,
+        "skills": {
+          "thief": 0.45,
+          "darts": 0.35
+        },
+        "nerve": 0.65,
+        "leak": 0.8,
+        "bluff": 0.1,
+        "fit": "실드",
+        "look": {
+          "hair": "#2a2a3a",
+          "style": "twin",
+          "suit": "#3a4a7a",
+          "trim": "#ffffff",
+          "skin": "#ffe8dc",
+          "deco": "#6fb8ff"
+        },
+        "faces": {
+          "calm": "hestia.nude.default.1",
+          "think": "hestia.nude.curious.3",
+          "hope": "hestia.nude.smile.3",
+          "tense": "hestia.nude.nervous.3",
+          "good": "hestia.nude.joyful.3",
+          "bad": "hestia.nude.flustered.3",
+          "win": "hestia.nude.proud.3",
+          "lose": "hestia.nude.sad.3"
+        },
+        "x": 50,
+        "y": 21,
+        "lines": {
+          "start": [
+            "좋아, 매니저군! 내 실력을 보여 줄게!",
+            "자, 덤벼! 봐주기 없기야?"
+          ],
+          "good": [
+            "후후, 봤지? 이 정도는 한다고!",
+            "됐다! 나 잘했지? 그렇지?"
+          ],
+          "bad": [
+            "우우, 이건 그… 손이 미끄러진 거야!",
+            "잠깐, 지금 거 다시 하면 안 될까?"
+          ],
+          "win": [
+            "이겼다! 자, 머리 쓰다듬어 줘도 돼!"
+          ],
+          "lose": [
+            "뿌우… 그 뭐시기군, 조금은 봐줘도 되잖아."
+          ],
+          "joker": [
+            "아, 아무것도 아니야! 진짜야!"
+          ]
+        }
+      }
+    ]
+  },
   "stream": {
     "on": true,
     "when": "cast_on",
@@ -49909,9 +51197,9 @@
           "tone": "ok"
         },
         {
-          "when": "game_day == elapsed and game_item != \"\"",
+          "when": "(game_day == elapsed and game_item != \"\") and un_play",
           "text": "🎲 {game_a}{game_b != \"\" ? \" · \" + game_b : \"\"} — {game_item} 한 판",
-          "tab": "mail",
+          "tab": "play",
           "tone": "ok"
         },
         {
@@ -50740,6 +52028,15 @@
           }
         },
         "when": "un_cast"
+      },
+      {
+        "id": "play",
+        "under": "works",
+        "label": "휴게실",
+        "icon": "🕹️",
+        "panel": "arcade",
+        "sub": "{new_play ? \"🆕 \" : \"\"}{game_day == elapsed and game_item != \"\" ? game_item + \" — \" + game_a + (game_b != \"\" ? \" · \" + game_b : \"\") : (game_list == \"\" ? \"오락용품을 들이면 열린다\" : \"쉬는 날에 식구들이 논다\")}",
+        "when": "un_play"
       },
       {
         "id": "paper",
@@ -53242,7 +54539,7 @@
         "label": "게임 방법",
         "icon": "❓",
         "sub": "처음이면 여기부터",
-        "template": "<div class=\"sct-bds\"><div class=\"sct-bd\"><h4>🔓 차례로 열리는 앱</h4><p>{seq ? \"처음에는 꼭 쓰는 앱만 있고, 때가 되거나 갖추면 하나씩 열린다. 새로 열리면 홈의 [오늘 할 일]에 🆕가 뜬다 — 아래 17개 가운데 \" + apps_open + \"개가 열렸다\" : \"이 판은 앱이 모두 열려 있다\"}</p><div class=\"{seq ? \"\" : \"cs-hide\"}\"><div class=\"sct-tr\" style=\"--c:minmax(0,1fr) minmax(0,2.2fr)\"><b class=\"{un_pair ? \"sct-c-ok\" : \"sct-c-dim\"}\">🤝 같이 일하기</b><span class=\"{un_pair ? \"sct-c-ok\" : \"sct-c-dim\"}\">{un_pair ? (new_pair ? \"🆕 오늘 열렸다\" : \"✓ 열렸다\") : \"🔒 4월 2일 월요일 아침\"}</span></div><div class=\"sct-tr\" style=\"--c:minmax(0,1fr) minmax(0,2.2fr)\"><b class=\"{un_bonds ? \"sct-c-ok\" : \"sct-c-dim\"}\">💞 인연</b><span class=\"{un_bonds ? \"sct-c-ok\" : \"sct-c-dim\"}\">{un_bonds ? (new_bonds ? \"🆕 오늘 열렸다\" : \"✓ 열렸다\") : \"🔒 4월 2일 월요일 아침\"}</span></div><div class=\"sct-tr\" style=\"--c:minmax(0,1fr) minmax(0,2.2fr)\"><b class=\"{un_paper ? \"sct-c-ok\" : \"sct-c-dim\"}\">📰 신문</b><span class=\"{un_paper ? \"sct-c-ok\" : \"sct-c-dim\"}\">{un_paper ? (new_paper ? \"🆕 오늘 열렸다\" : \"✓ 열렸다\") : \"🔒 4월 2일 월요일 아침\"}</span></div><div class=\"sct-tr\" style=\"--c:minmax(0,1fr) minmax(0,2.2fr)\"><b class=\"{un_medals ? \"sct-c-ok\" : \"sct-c-dim\"}\">🏅 업적</b><span class=\"{un_medals ? \"sct-c-ok\" : \"sct-c-dim\"}\">{un_medals ? (new_medals ? \"🆕 오늘 열렸다\" : \"✓ 열렸다\") : \"🔒 4월 2일 월요일 아침\"}</span></div><div class=\"sct-tr\" style=\"--c:minmax(0,1fr) minmax(0,2.2fr)\"><b class=\"{un_trip ? \"sct-c-ok\" : \"sct-c-dim\"}\">🚶 나들이</b><span class=\"{un_trip ? \"sct-c-ok\" : \"sct-c-dim\"}\">{un_trip ? (new_trip ? \"🆕 오늘 열렸다\" : \"✓ 열렸다\") : \"🔒 4월 3일 화요일 아침\"}</span></div><div class=\"sct-tr\" style=\"--c:minmax(0,1fr) minmax(0,2.2fr)\"><b class=\"{un_map ? \"sct-c-ok\" : \"sct-c-dim\"}\">🗺️ 지도</b><span class=\"{un_map ? \"sct-c-ok\" : \"sct-c-dim\"}\">{un_map ? (new_map ? \"🆕 오늘 열렸다\" : \"✓ 열렸다\") : \"🔒 4월 3일 화요일 아침\"}</span></div><div class=\"sct-tr\" style=\"--c:minmax(0,1fr) minmax(0,2.2fr)\"><b class=\"{un_works ? \"sct-c-ok\" : \"sct-c-dim\"}\">🔧 시설</b><span class=\"{un_works ? \"sct-c-ok\" : \"sct-c-dim\"}\">{un_works ? (new_works ? \"🆕 오늘 열렸다\" : \"✓ 열렸다\") : \"🔒 4월 8일 일요일 아침\"}</span></div><div class=\"sct-tr\" style=\"--c:minmax(0,1fr) minmax(0,2.2fr)\"><b class=\"{un_tank ? \"sct-c-ok\" : \"sct-c-dim\"}\">🧬 배양조</b><span class=\"{un_tank ? \"sct-c-ok\" : \"sct-c-dim\"}\">{un_tank ? (new_tank ? \"🆕 오늘 열렸다\" : \"✓ 열렸다\") : \"🔒 4월 8일 일요일 아침\"}</span></div><div class=\"sct-tr\" style=\"--c:minmax(0,1fr) minmax(0,2.2fr)\"><b class=\"{un_sky ? \"sct-c-ok\" : \"sct-c-dim\"}\">🌤️ 일기예보</b><span class=\"{un_sky ? \"sct-c-ok\" : \"sct-c-dim\"}\">{un_sky ? (new_sky ? \"🆕 오늘 열렸다\" : \"✓ 열렸다\") : \"🔒 4월 8일 일요일 아침\"}</span></div><div class=\"sct-tr\" style=\"--c:minmax(0,1fr) minmax(0,2.2fr)\"><b class=\"{un_cal ? \"sct-c-ok\" : \"sct-c-dim\"}\">🗓️ 달력</b><span class=\"{un_cal ? \"sct-c-ok\" : \"sct-c-dim\"}\">{un_cal ? (new_cal ? \"🆕 오늘 열렸다\" : \"✓ 열렸다\") : \"🔒 4월 8일 일요일 아침\"}</span></div><div class=\"sct-tr\" style=\"--c:minmax(0,1fr) minmax(0,2.2fr)\"><b class=\"{un_skill ? \"sct-c-ok\" : \"sct-c-dim\"}\">🎖️ 숙련도</b><span class=\"{un_skill ? \"sct-c-ok\" : \"sct-c-dim\"}\">{un_skill ? (new_skill ? \"🆕 오늘 열렸다\" : \"✓ 열렸다\") : \"🔒 누군가의 숙련도가 처음 오르면\"}</span></div><div class=\"sct-tr\" style=\"--c:minmax(0,1fr) minmax(0,2.2fr)\"><b class=\"{un_cast ? \"sct-c-ok\" : \"sct-c-dim\"}\">📡 방송</b><span class=\"{un_cast ? \"sct-c-ok\" : \"sct-c-dim\"}\">{un_cast ? (new_cast ? \"🆕 오늘 열렸다\" : \"✓ 열렸다\") : \"🔒 [상점]에서 방송 세트를 들이면\"}</span></div><div class=\"sct-tr\" style=\"--c:minmax(0,1fr) minmax(0,2.2fr)\"><b class=\"{un_craft ? \"sct-c-ok\" : \"sct-c-dim\"}\">🧀 가공실</b><span class=\"{un_craft ? \"sct-c-ok\" : \"sct-c-dim\"}\">{un_craft ? (new_craft ? \"🆕 오늘 열렸다\" : \"✓ 열렸다\") : \"🔒 [시설]에서 가공실을 지으면\"}</span></div><div class=\"sct-tr\" style=\"--c:minmax(0,1fr) minmax(0,2.2fr)\"><b class=\"{un_town ? \"sct-c-ok\" : \"sct-c-dim\"}\">🏘️ 밀브룩</b><span class=\"{un_town ? \"sct-c-ok\" : \"sct-c-dim\"}\">{un_town ? (new_town ? \"🆕 오늘 열렸다\" : \"✓ 열렸다\") : \"🔒 정제소 등급이 「동네 납품처」에 올라 밀브룩의 투자 제안이 오면\"}</span></div><div class=\"sct-tr\" style=\"--c:minmax(0,1fr) minmax(0,2.2fr)\"><b class=\"{un_letters ? \"sct-c-ok\" : \"sct-c-dim\"}\">💌 편지함</b><span class=\"{un_letters ? \"sct-c-ok\" : \"sct-c-dim\"}\">{un_letters ? (new_letters ? \"🆕 오늘 열렸다\" : \"✓ 열렸다\") : \"🔒 내 생일에 식구들의 손편지를 받으면\"}</span></div><div class=\"sct-tr\" style=\"--c:minmax(0,1fr) minmax(0,2.2fr)\"><b class=\"{un_vow ? \"sct-c-ok\" : \"sct-c-dim\"}\">💍 서약</b><span class=\"{un_vow ? \"sct-c-ok\" : \"sct-c-dim\"}\">{un_vow ? (new_vow ? \"🆕 오늘 열렸다\" : \"✓ 열렸다\") : \"🔒 누군가와 상애가 되면 — [인연] 안의 탭\"}</span></div><div class=\"sct-tr\" style=\"--c:minmax(0,1fr) minmax(0,2.2fr)\"><b class=\"{pl_on ? \"sct-c-ok\" : \"sct-c-dim\"}\">🪐 행성</b><span class=\"{pl_on ? \"sct-c-ok\" : \"sct-c-dim\"}\">{pl_on ? \"✓ 열렸다\" : \"🔒 빚을 다 갚고 두 주쯤 뒤\"}</span></div></div></div><div class=\"sct-bd\"><h4>🎯 목표</h4><p>정제소와 함께 떠안은 빚 {debt_from_say}cr를 갚는다. {rent_full == 0 ? \"이자는 없으니 서두르지 않아도 된다. \" : \"이자는 매주 일요일에 내고, 첫 이자는 5월 6일이다. \"}빚을 다 갚으면 정제소는 온전히 매니저의 것이 된다.</p></div><div class=\"sct-bd\"><h4>🌙 하루와 한 주</h4><p>이야기를 나누며 하루를 보내고, 끝낼 때 [🌙 하루 마감]을 누른 뒤 아무 말이나 보낸다. 그날의 생산과 소비가 정산되고 이튿날 아침이 된다. 월요일부터 토요일까지 만들고, 일요일은 팔고 준비하는 날이다.</p></div><div class=\"sct-bd\"><h4>🤝 같이 일하기</h4><p>무엇을 할지 모르겠으면 [🤝 같이 일하기]를 누르고 아무 말이나 보낸다. 그날 일하는 사람 곁에서 같이 일하는 장면이 열리고, 그날 밤 그 사람의 상급 확률이 조금 오른다. 하루에 한 사람, 월요일부터 토요일까지 오후 5시 전에. 안 해도 손해는 없다.</p></div><div class=\"sct-bd\"><h4>⏩ 빨리 가기</h4><p>태블릿 [주간 배정]의 [빨리 가기]를 누르면 일요일 아침까지 한 번에 넘어간다. 대화가 없는 날은 기분이 안 오른다. 급한 일이 생기면 그날 멈춘다.</p></div><div class=\"sct-bd\"><h4>📊 상태창</h4><p>글 위의 창에 오늘 · 사람 · 창고 · 공장 · 마을 · 장부가 나온다. 컨디션이 60 아래로 내려가면 불량이 나고, 기분이 좋으면 비싼 상급이 잘 나온다. 포만이 60 아래면 덜 만든다.</p></div><div class=\"sct-bd\"><h4>📟 태블릿</h4><p>정제소 일은 모두 [📟 태블릿]에서 정한다. 홈 화면 왼쪽의 [오늘 할 일]을 위에서부터 하나씩 누르면 된다. 앱은 처음에 꼭 쓰는 것만 있고, 때가 되거나 갖추면 하나씩 열린다 — 아래 설명에 나오는 앱이 아직 없으면 맨 위 판을 본다.</p></div><div class=\"sct-bd\"><h4>📅 담당과 쉬는 날</h4><p>[주간 배정]에서 누가 무엇을 만들지, 언제 쉴지 정한다. 일하면 하루에 컨디션이 10쯤 떨어지고 쉬면 20 오른다. 한 사람이면 이틀쯤 쉬는 것이 좋다. [요일별]을 누르면 그날만 다른 일을 맡긴다 — 그날 요리에 맞추기 좋다.</p></div><div class=\"sct-bd\"><h4>🎖️ 생산품과 숙련도</h4><p>우유 · 꿀 · 술 · 식수 · 연료, 다섯 가지를 만든다. 자주 만든 것은 숙련도가 F에서 S까지 올라 비싼 등급이 잘 나온다. 소질이 있는 것은 1.5배 빨리 오른다.</p></div><div class=\"sct-bd\"><h4>🍳 식단과 밭</h4><p>[식단]에서 월요일부터 토요일까지 요리를 고른다. 재료마다 잘되는 일이 있다: 콩 → 우유 · 계란 → 꿀 · 사탕무 → 술 · 채소 → 식수 · 고기 → 연료. 재료는 [밭·목장]에 심은 것을 토요일마다 거둔다. 요리를 안 하는 날은 사료를 먹는다.</p></div><div class=\"sct-bd\"><h4>🚚 장터</h4><p>일요일마다 하역장에 트럭이 온다. [장터]에서 만든 것을 팔고 {rent_full == 0 ? \"\" : \"이자와 \"}공과금을 낸다. 시세는 {(difficulty == \"지옥\" ? \"일요일마다\" : \"달마다\")} 바뀌고, 납품 주문을 기한 안에 채우면 웃돈 {(difficulty == \"하드코어\" or difficulty == \"지옥\" ? \"120cr\" : \"150cr\")}부터 받는다.</p></div><div class=\"sct-bd\"><h4>📮 첫 납품</h4><p>첫 납품 주문은 시작할 때 고른 배합의 품목으로 온다. 4월 15일까지 모아 [장터]에서 [납품하기]를 누르면 값에 웃돈이 붙는다. 평일에도 보낼 수 있다. 그다음부터는 두 주마다 다른 품목을 주문한다.</p></div><div class=\"sct-bd\"><h4>📦 통신판매</h4><p>[상점]에서 사료 · 간식 · 용품을 시키면 이튿날 아침에 온다. 간식은 기분을, 용품은 컨디션을 올린다. 사람마다 좋아하는 물건이 있어 그것을 건네면 더 좋다.</p></div><div class=\"sct-bd\"><h4>💡 공과금</h4><p>수도 · 전기 · 연료비가 토요일 밤에 고지서로 나온다. 밀리면 밤마다 전력이 15씩 떨어지고, 40 아래로 내려가면 탱크가 식는다. 살림을 살 돈마저 없으면 [장터]에서 구제 대출을 받을 수 있다.</p></div><div class=\"sct-bd\"><h4>🧬 새 식구와 투자</h4><p>돈이 모이면 일요일에 투자한다. [배양조]에서 새 바이오로이드를 키우고({(difficulty == \"평화\" ? \"1,320cr\" : (difficulty == \"하드코어\" ? \"2,480cr\" : (difficulty == \"지옥\" ? \"3,300cr\" : \"1,650cr\")))} · 재료 8개 · 두 주), [시설]을 올리고, [밀브룩]에 투자해 매주 수익과 나들이 갈 곳을 늘린다. 시설에서 가공실을 지으면 [가공실]에서 우유로 치즈를, 술로 위스키를 만들어 더 비싸게 판다.</p></div><div class=\"sct-bd\"><h4>📆 달력과 명절</h4><p>[달력]에 축제와 명절이 적혀 있다. 휴일은 한 해에 스무 날쯤이고 저절로 다 같이 쉰다. 한 해에 여섯 번, 큰 날 앞 일요일은 대목이다. 두세 주 전에 그날 쓸 품목으로 납품 주문이 오고, 기한까지 다 채우면 보너스가 두 배다. 오르는 시세를 노릴지 대목을 노릴지는 고르기 나름이다. 달력에서 날을 누르면 약속을 적거나 [내 생일]을 정할 수 있다.</p></div><div class=\"sct-bd\"><h4>💞 인연</h4><p>식구마다의 사이는 낯섦 · 친숙 · 친애 · 연모 · 상애, 다섯 단계다. 다정하게 이야기하고 좋아하는 것을 건네면 마음이 찬다. 대화로는 하루에 5까지 오른다. 가득 차면 그 사람이 톡으로 부르고, 무대에서는 머리 위에 💞가 뜬다. 누르거나 잠깐 올려 두면 [인연]이 열린다. [둘이 이야기하기]를 누르면 다음 입력이 둘만의 장면이 되고, 끝나면 다음 단계로 간다. 친숙이면 낮에 찾아오고, 친애면 쉬는 날 [나들이]에서 둘이서 떠날 수 있고, 연모면 밤에 찾아온다.</p></div><div class=\"sct-bd\"><h4>💬 그 밖의 재미</h4><p>[메신저]로 식구와 거래처에 톡을 보낸다. [상점]에서 방송 세트를 들이면 [방송]이 열려, 켜면 저녁에 시청자와 이야기한다. 후원은 그날 밤 들어온다. 식구가 넷쯤 되면 [주간 배정]에서 가끔 한 사람에게 홍보를 맡긴다. 만드는 대신 구독자를 모으고, 구독자가 많을수록 파는 값이 조금 오른다. 쉬는 날에는 [나들이]로 밀브룩에 다녀온다.</p></div><div class=\"sct-bd\"><h4>🗓️ 첫날에 할 일</h4><p>4월 1일은 일요일이라 생산이 없다. ① [주간 배정]에서 담당과 쉬는 날 ② [식단]에서 요리 ③ [밭·목장]에서 심을 것을 정하고 [🌙 하루 마감]을 누르면 월요일부터 일이 시작된다.</p></div></div>"
+        "template": "<div class=\"sct-bds\"><div class=\"sct-bd\"><h4>🔓 차례로 열리는 앱</h4><p>{seq ? \"처음에는 꼭 쓰는 앱만 있고, 때가 되거나 갖추면 하나씩 열린다. 새로 열리면 홈의 [오늘 할 일]에 🆕가 뜬다 — 아래 18개 가운데 \" + apps_open + \"개가 열렸다\" : \"이 판은 앱이 모두 열려 있다\"}</p><div class=\"{seq ? \"\" : \"cs-hide\"}\"><div class=\"sct-tr\" style=\"--c:minmax(0,1fr) minmax(0,2.2fr)\"><b class=\"{un_pair ? \"sct-c-ok\" : \"sct-c-dim\"}\">🤝 같이 일하기</b><span class=\"{un_pair ? \"sct-c-ok\" : \"sct-c-dim\"}\">{un_pair ? (new_pair ? \"🆕 오늘 열렸다\" : \"✓ 열렸다\") : \"🔒 4월 2일 월요일 아침\"}</span></div><div class=\"sct-tr\" style=\"--c:minmax(0,1fr) minmax(0,2.2fr)\"><b class=\"{un_bonds ? \"sct-c-ok\" : \"sct-c-dim\"}\">💞 인연</b><span class=\"{un_bonds ? \"sct-c-ok\" : \"sct-c-dim\"}\">{un_bonds ? (new_bonds ? \"🆕 오늘 열렸다\" : \"✓ 열렸다\") : \"🔒 4월 2일 월요일 아침\"}</span></div><div class=\"sct-tr\" style=\"--c:minmax(0,1fr) minmax(0,2.2fr)\"><b class=\"{un_paper ? \"sct-c-ok\" : \"sct-c-dim\"}\">📰 신문</b><span class=\"{un_paper ? \"sct-c-ok\" : \"sct-c-dim\"}\">{un_paper ? (new_paper ? \"🆕 오늘 열렸다\" : \"✓ 열렸다\") : \"🔒 4월 2일 월요일 아침\"}</span></div><div class=\"sct-tr\" style=\"--c:minmax(0,1fr) minmax(0,2.2fr)\"><b class=\"{un_medals ? \"sct-c-ok\" : \"sct-c-dim\"}\">🏅 업적</b><span class=\"{un_medals ? \"sct-c-ok\" : \"sct-c-dim\"}\">{un_medals ? (new_medals ? \"🆕 오늘 열렸다\" : \"✓ 열렸다\") : \"🔒 4월 2일 월요일 아침\"}</span></div><div class=\"sct-tr\" style=\"--c:minmax(0,1fr) minmax(0,2.2fr)\"><b class=\"{un_trip ? \"sct-c-ok\" : \"sct-c-dim\"}\">🚶 나들이</b><span class=\"{un_trip ? \"sct-c-ok\" : \"sct-c-dim\"}\">{un_trip ? (new_trip ? \"🆕 오늘 열렸다\" : \"✓ 열렸다\") : \"🔒 4월 3일 화요일 아침\"}</span></div><div class=\"sct-tr\" style=\"--c:minmax(0,1fr) minmax(0,2.2fr)\"><b class=\"{un_map ? \"sct-c-ok\" : \"sct-c-dim\"}\">🗺️ 지도</b><span class=\"{un_map ? \"sct-c-ok\" : \"sct-c-dim\"}\">{un_map ? (new_map ? \"🆕 오늘 열렸다\" : \"✓ 열렸다\") : \"🔒 4월 3일 화요일 아침\"}</span></div><div class=\"sct-tr\" style=\"--c:minmax(0,1fr) minmax(0,2.2fr)\"><b class=\"{un_works ? \"sct-c-ok\" : \"sct-c-dim\"}\">🔧 시설</b><span class=\"{un_works ? \"sct-c-ok\" : \"sct-c-dim\"}\">{un_works ? (new_works ? \"🆕 오늘 열렸다\" : \"✓ 열렸다\") : \"🔒 4월 8일 일요일 아침\"}</span></div><div class=\"sct-tr\" style=\"--c:minmax(0,1fr) minmax(0,2.2fr)\"><b class=\"{un_tank ? \"sct-c-ok\" : \"sct-c-dim\"}\">🧬 배양조</b><span class=\"{un_tank ? \"sct-c-ok\" : \"sct-c-dim\"}\">{un_tank ? (new_tank ? \"🆕 오늘 열렸다\" : \"✓ 열렸다\") : \"🔒 4월 8일 일요일 아침\"}</span></div><div class=\"sct-tr\" style=\"--c:minmax(0,1fr) minmax(0,2.2fr)\"><b class=\"{un_sky ? \"sct-c-ok\" : \"sct-c-dim\"}\">🌤️ 일기예보</b><span class=\"{un_sky ? \"sct-c-ok\" : \"sct-c-dim\"}\">{un_sky ? (new_sky ? \"🆕 오늘 열렸다\" : \"✓ 열렸다\") : \"🔒 4월 8일 일요일 아침\"}</span></div><div class=\"sct-tr\" style=\"--c:minmax(0,1fr) minmax(0,2.2fr)\"><b class=\"{un_cal ? \"sct-c-ok\" : \"sct-c-dim\"}\">🗓️ 달력</b><span class=\"{un_cal ? \"sct-c-ok\" : \"sct-c-dim\"}\">{un_cal ? (new_cal ? \"🆕 오늘 열렸다\" : \"✓ 열렸다\") : \"🔒 4월 8일 일요일 아침\"}</span></div><div class=\"sct-tr\" style=\"--c:minmax(0,1fr) minmax(0,2.2fr)\"><b class=\"{un_skill ? \"sct-c-ok\" : \"sct-c-dim\"}\">🎖️ 숙련도</b><span class=\"{un_skill ? \"sct-c-ok\" : \"sct-c-dim\"}\">{un_skill ? (new_skill ? \"🆕 오늘 열렸다\" : \"✓ 열렸다\") : \"🔒 누군가의 숙련도가 처음 오르면\"}</span></div><div class=\"sct-tr\" style=\"--c:minmax(0,1fr) minmax(0,2.2fr)\"><b class=\"{un_cast ? \"sct-c-ok\" : \"sct-c-dim\"}\">📡 방송</b><span class=\"{un_cast ? \"sct-c-ok\" : \"sct-c-dim\"}\">{un_cast ? (new_cast ? \"🆕 오늘 열렸다\" : \"✓ 열렸다\") : \"🔒 [상점]에서 방송 세트를 들이면\"}</span></div><div class=\"sct-tr\" style=\"--c:minmax(0,1fr) minmax(0,2.2fr)\"><b class=\"{un_craft ? \"sct-c-ok\" : \"sct-c-dim\"}\">🧀 가공실</b><span class=\"{un_craft ? \"sct-c-ok\" : \"sct-c-dim\"}\">{un_craft ? (new_craft ? \"🆕 오늘 열렸다\" : \"✓ 열렸다\") : \"🔒 [시설]에서 가공실을 지으면\"}</span></div><div class=\"sct-tr\" style=\"--c:minmax(0,1fr) minmax(0,2.2fr)\"><b class=\"{un_play ? \"sct-c-ok\" : \"sct-c-dim\"}\">🕹️ 휴게실</b><span class=\"{un_play ? \"sct-c-ok\" : \"sct-c-dim\"}\">{un_play ? (new_play ? \"🆕 오늘 열렸다\" : \"✓ 열렸다\") : \"🔒 [상점]에서 휴게실 오락용품을 하나 들이면 — [시설] 안의 탭\"}</span></div><div class=\"sct-tr\" style=\"--c:minmax(0,1fr) minmax(0,2.2fr)\"><b class=\"{un_town ? \"sct-c-ok\" : \"sct-c-dim\"}\">🏘️ 밀브룩</b><span class=\"{un_town ? \"sct-c-ok\" : \"sct-c-dim\"}\">{un_town ? (new_town ? \"🆕 오늘 열렸다\" : \"✓ 열렸다\") : \"🔒 정제소 등급이 「동네 납품처」에 올라 밀브룩의 투자 제안이 오면\"}</span></div><div class=\"sct-tr\" style=\"--c:minmax(0,1fr) minmax(0,2.2fr)\"><b class=\"{un_letters ? \"sct-c-ok\" : \"sct-c-dim\"}\">💌 편지함</b><span class=\"{un_letters ? \"sct-c-ok\" : \"sct-c-dim\"}\">{un_letters ? (new_letters ? \"🆕 오늘 열렸다\" : \"✓ 열렸다\") : \"🔒 내 생일에 식구들의 손편지를 받으면\"}</span></div><div class=\"sct-tr\" style=\"--c:minmax(0,1fr) minmax(0,2.2fr)\"><b class=\"{un_vow ? \"sct-c-ok\" : \"sct-c-dim\"}\">💍 서약</b><span class=\"{un_vow ? \"sct-c-ok\" : \"sct-c-dim\"}\">{un_vow ? (new_vow ? \"🆕 오늘 열렸다\" : \"✓ 열렸다\") : \"🔒 누군가와 상애가 되면 — [인연] 안의 탭\"}</span></div><div class=\"sct-tr\" style=\"--c:minmax(0,1fr) minmax(0,2.2fr)\"><b class=\"{pl_on ? \"sct-c-ok\" : \"sct-c-dim\"}\">🪐 행성</b><span class=\"{pl_on ? \"sct-c-ok\" : \"sct-c-dim\"}\">{pl_on ? \"✓ 열렸다\" : \"🔒 빚을 다 갚고 두 주쯤 뒤\"}</span></div></div></div><div class=\"sct-bd\"><h4>🎯 목표</h4><p>정제소와 함께 떠안은 빚 {debt_from_say}cr를 갚는다. {rent_full == 0 ? \"이자는 없으니 서두르지 않아도 된다. \" : \"이자는 매주 일요일에 내고, 첫 이자는 5월 6일이다. \"}빚을 다 갚으면 정제소는 온전히 매니저의 것이 된다.</p></div><div class=\"sct-bd\"><h4>🌙 하루와 한 주</h4><p>이야기를 나누며 하루를 보내고, 끝낼 때 [🌙 하루 마감]을 누른 뒤 아무 말이나 보낸다. 그날의 생산과 소비가 정산되고 이튿날 아침이 된다. 월요일부터 토요일까지 만들고, 일요일은 팔고 준비하는 날이다.</p></div><div class=\"sct-bd\"><h4>🤝 같이 일하기</h4><p>무엇을 할지 모르겠으면 [🤝 같이 일하기]를 누르고 아무 말이나 보낸다. 그날 일하는 사람 곁에서 같이 일하는 장면이 열리고, 그날 밤 그 사람의 상급 확률이 조금 오른다. 하루에 한 사람, 월요일부터 토요일까지 오후 5시 전에. 안 해도 손해는 없다.</p></div><div class=\"sct-bd\"><h4>⏩ 빨리 가기</h4><p>태블릿 [주간 배정]의 [빨리 가기]를 누르면 일요일 아침까지 한 번에 넘어간다. 대화가 없는 날은 기분이 안 오른다. 급한 일이 생기면 그날 멈춘다.</p></div><div class=\"sct-bd\"><h4>📊 상태창</h4><p>글 위의 창에 오늘 · 사람 · 창고 · 공장 · 마을 · 장부가 나온다. 컨디션이 60 아래로 내려가면 불량이 나고, 기분이 좋으면 비싼 상급이 잘 나온다. 포만이 60 아래면 덜 만든다.</p></div><div class=\"sct-bd\"><h4>📟 태블릿</h4><p>정제소 일은 모두 [📟 태블릿]에서 정한다. 홈 화면 왼쪽의 [오늘 할 일]을 위에서부터 하나씩 누르면 된다. 앱은 처음에 꼭 쓰는 것만 있고, 때가 되거나 갖추면 하나씩 열린다 — 아래 설명에 나오는 앱이 아직 없으면 맨 위 판을 본다.</p></div><div class=\"sct-bd\"><h4>📅 담당과 쉬는 날</h4><p>[주간 배정]에서 누가 무엇을 만들지, 언제 쉴지 정한다. 일하면 하루에 컨디션이 10쯤 떨어지고 쉬면 20 오른다. 한 사람이면 이틀쯤 쉬는 것이 좋다. [요일별]을 누르면 그날만 다른 일을 맡긴다 — 그날 요리에 맞추기 좋다.</p></div><div class=\"sct-bd\"><h4>🎖️ 생산품과 숙련도</h4><p>우유 · 꿀 · 술 · 식수 · 연료, 다섯 가지를 만든다. 자주 만든 것은 숙련도가 F에서 S까지 올라 비싼 등급이 잘 나온다. 소질이 있는 것은 1.5배 빨리 오른다.</p></div><div class=\"sct-bd\"><h4>🍳 식단과 밭</h4><p>[식단]에서 월요일부터 토요일까지 요리를 고른다. 재료마다 잘되는 일이 있다: 콩 → 우유 · 계란 → 꿀 · 사탕무 → 술 · 채소 → 식수 · 고기 → 연료. 재료는 [밭·목장]에 심은 것을 토요일마다 거둔다. 요리를 안 하는 날은 사료를 먹는다.</p></div><div class=\"sct-bd\"><h4>🚚 장터</h4><p>일요일마다 하역장에 트럭이 온다. [장터]에서 만든 것을 팔고 {rent_full == 0 ? \"\" : \"이자와 \"}공과금을 낸다. 시세는 {(difficulty == \"지옥\" ? \"일요일마다\" : \"달마다\")} 바뀌고, 납품 주문을 기한 안에 채우면 웃돈 {(difficulty == \"하드코어\" or difficulty == \"지옥\" ? \"120cr\" : \"150cr\")}부터 받는다.</p></div><div class=\"sct-bd\"><h4>📮 첫 납품</h4><p>첫 납품 주문은 시작할 때 고른 배합의 품목으로 온다. 4월 15일까지 모아 [장터]에서 [납품하기]를 누르면 값에 웃돈이 붙는다. 평일에도 보낼 수 있다. 그다음부터는 두 주마다 다른 품목을 주문한다.</p></div><div class=\"sct-bd\"><h4>📦 통신판매</h4><p>[상점]에서 사료 · 간식 · 용품을 시키면 이튿날 아침에 온다. 간식은 기분을, 용품은 컨디션을 올린다. 사람마다 좋아하는 물건이 있어 그것을 건네면 더 좋다.</p></div><div class=\"sct-bd\"><h4>💡 공과금</h4><p>수도 · 전기 · 연료비가 토요일 밤에 고지서로 나온다. 밀리면 밤마다 전력이 15씩 떨어지고, 40 아래로 내려가면 탱크가 식는다. 살림을 살 돈마저 없으면 [장터]에서 구제 대출을 받을 수 있다.</p></div><div class=\"sct-bd\"><h4>🧬 새 식구와 투자</h4><p>돈이 모이면 일요일에 투자한다. [배양조]에서 새 바이오로이드를 키우고({(difficulty == \"평화\" ? \"1,320cr\" : (difficulty == \"하드코어\" ? \"2,480cr\" : (difficulty == \"지옥\" ? \"3,300cr\" : \"1,650cr\")))} · 재료 8개 · 두 주), [시설]을 올리고, [밀브룩]에 투자해 매주 수익과 나들이 갈 곳을 늘린다. 시설에서 가공실을 지으면 [가공실]에서 우유로 치즈를, 술로 위스키를 만들어 더 비싸게 판다.</p></div><div class=\"sct-bd\"><h4>📆 달력과 명절</h4><p>[달력]에 축제와 명절이 적혀 있다. 휴일은 한 해에 스무 날쯤이고 저절로 다 같이 쉰다. 한 해에 여섯 번, 큰 날 앞 일요일은 대목이다. 두세 주 전에 그날 쓸 품목으로 납품 주문이 오고, 기한까지 다 채우면 보너스가 두 배다. 오르는 시세를 노릴지 대목을 노릴지는 고르기 나름이다. 달력에서 날을 누르면 약속을 적거나 [내 생일]을 정할 수 있다.</p></div><div class=\"sct-bd\"><h4>💞 인연</h4><p>식구마다의 사이는 낯섦 · 친숙 · 친애 · 연모 · 상애, 다섯 단계다. 다정하게 이야기하고 좋아하는 것을 건네면 마음이 찬다. 대화로는 하루에 5까지 오른다. 가득 차면 그 사람이 톡으로 부르고, 무대에서는 머리 위에 💞가 뜬다. 누르거나 잠깐 올려 두면 [인연]이 열린다. [둘이 이야기하기]를 누르면 다음 입력이 둘만의 장면이 되고, 끝나면 다음 단계로 간다. 친숙이면 낮에 찾아오고, 친애면 쉬는 날 [나들이]에서 둘이서 떠날 수 있고, 연모면 밤에 찾아온다.</p></div><div class=\"sct-bd\"><h4>💬 그 밖의 재미</h4><p>[메신저]로 식구와 거래처에 톡을 보낸다. [상점]에서 방송 세트를 들이면 [방송]이 열려, 켜면 저녁에 시청자와 이야기한다. 후원은 그날 밤 들어온다. 식구가 넷쯤 되면 [주간 배정]에서 가끔 한 사람에게 홍보를 맡긴다. 만드는 대신 구독자를 모으고, 구독자가 많을수록 파는 값이 조금 오른다. 쉬는 날에는 [나들이]로 밀브룩에 다녀온다.</p></div><div class=\"sct-bd\"><h4>🗓️ 첫날에 할 일</h4><p>4월 1일은 일요일이라 생산이 없다. ① [주간 배정]에서 담당과 쉬는 날 ② [식단]에서 요리 ③ [밭·목장]에서 심을 것을 정하고 [🌙 하루 마감]을 누르면 월요일부터 일이 시작된다.</p></div></div>"
       },
       {
         "id": "tank",
@@ -58031,6 +59328,10 @@
       {
         "set": "game_scene",
         "expr": "0"
+      },
+      {
+        "set": "game_result",
+        "expr": "\"\""
       },
       {
         "set": "side_check",
@@ -72118,6 +73419,11 @@
       "id": "game_play",
       "when": "game_scene > 0 and game_day == elapsed and ((weekday == \"일\" or holiday) and not fest and not away and vy_on == \"\" and not cast_on and date_on == \"\" and night_on == \"\")",
       "text": "[휴게실 놀이] {game_a}{game_b != \"\" ? \" · \" + game_b : \"\"} — {game_item}. {game_story} {game_invite ? \"매니저에게도 같이 놀자고 손짓한다. 응할지는 매니저에게 맡긴다.\" : \"둘이서 한 판 노는 모습이 보인다.\"} 승패와 반응은 성격에 맞게 그린다. 회복은 이미 반영됐다."
+    },
+    {
+      "id": "game_result",
+      "when": "game_result != \"\" and game_day == elapsed",
+      "text": "[휴게실 결과] 방금 휴게실에서 끝난 판 — {game_result} 이 결과 그대로 이어 간다. 승패와 숫자를 바꾸지 않고, 이긴 사람과 진 사람의 반응을 성격에 맞게 짧게 보여 준다."
     }
   ],
   "statusUI": {

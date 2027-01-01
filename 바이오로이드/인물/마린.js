@@ -79,6 +79,11 @@ module.exports = {
     '첫날에 할 일': ['smile', '첫날은 일요일이야. [주간 배정], [식단], [밭·목장]을 정하고 하루를 마치면 돼. 준비됐으면 [▶ 이대로 시작]을 눌러. 출항이다~! …배는 없지만.'],
   }),
 
+  // 놀이판(games.js) — 휴게실 게임의 솜씨와 버릇(0~1), 게임기 속 모습, 판에서 하는 말. skill 모든 종목 · skills 종목마다 · nerve 겁 없음 · leak 얼굴에 드러남 · bluff 거짓 표정 · fit 함대
+  play: { color: '#e0453a', skill: 0.5, skills: { chess: 0.4, poker: 0.55, darts: 0.45, race: 0.65, fight: 0.65 }, nerve: 0.7, leak: 0.55, bluff: 0.4, fit: '주포',
+    look: { hair: '#c8323a', style: 'twin', suit: '#3a1f2a', trim: '#f2c75c', skin: '#ffdcc4', deco: '#f2c75c' },
+    say: { start: ['고전 게임은 마린한테 맡겨 주세용~', '출항이다! 영차!'], good: ['이것이 연륜… 아니, 경험이다!', '보였다, 승리의 항로!'], bad: ['노 대미지! 노 대미지라고!', '방금 건 손목이 삐끗한 거야.'], win: ['선장의 승리! 영차, 축배다!'], lose: ['장비 탓이야. 이건 장비 탓.'], joker: ['하하… 뭐, 뭐 어때! 노 대미지!'] } },
+
   loreKey: '마린, Marine',
   sheet: `### [Character Sheet: Marine]
 

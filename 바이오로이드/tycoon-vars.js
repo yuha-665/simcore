@@ -3086,6 +3086,50 @@ console.log('━━ 🎲 휴게실 오락 ━━');
     const next = roll(D, withVars(s, { time_epoch: s.vars.time_epoch + 7 * 1440 }));
     return [!wrong.length && lines.size === 24 && !String(morning.promptBlock).includes('[휴게실 놀이]') && next.vars.a_mood === 58, J([wrong, lines.size, next.vars.a_mood])];
   });
+
+  // 🕹️ 놀이판(rev 67) — 그 판을 태블릿의 [휴게실]에서 구경하거나 같이 한다. 화면은 테스트/test-arcade-ui.js가 크롬에서 본다
+  const ARC = SC.require('arcade'), ROOM = SC.require('playroom'), WATCH = SC.require('playwatch'), WV = SC.require('playwatchview'), { SCREEN } = require('./games');
+  const hit = (vars) => roll(D, day({ b_in: true, b_cond: 60, b_mood: 60, ...vars }));
+  check('놀이판 — 노는 날에 그날 꺼낸 물건의 종목만 열리고, 닫힌 날은 까닭을 말한다', () => {
+    const v = ARC.arcadeView(D, hit({ it_cards: 1 })), shut = [day(), at(D, 4, 9, { it_cards: 1 }), roll(D, day({ it_cards: 1 }), 0.99)].map((st) => { const x = ARC.arcadeView(D, st); return [x.open, x.closed, x.games.length]; });
+    return [v.open && v.item === '트럼프' && J(v.games.map((g) => g.id)) === J(['thief', 'poker']) && v.players.length === 2 && v.me === '매니저' && shut.every((x) => !x[0] && !x[2]) && shut[0][1].includes('오락용품이 아직 없어요') && shut[1][1].includes('일요일과 쉬는 공휴일') && shut[2][1].includes('안 꺼냈어요') && !/[{}]/.test(J(shut)), J([v.games.map((g) => g.id), v.players, shut])];
+  });
+  check('놀이판 — 물건 여덟 가지의 종목. 보드게임과 노래방 기기는 화면 없이 글로만', () => {
+    const got = Object.fromEntries(T.games.items.map((x) => { const v = ARC.arcadeView(D, hit({ ['it_' + x.v]: 1 })); return [x.v, [v.item === x.name, v.games.map((g) => g.id).join(' '), v.plain.map((p) => p.note).join()]]; }));
+    const want = { cards: 'thief poker', chess: 'chess omok', board: '', darts: 'darts', console: 'fleet race fight', karaoke: '', pool: 'pool', vr: 'fleet race fight' };
+    return [Object.entries(want).every(([k, g]) => got[k][0] && got[k][1] === g && (g ? !got[k][2] : got[k][2].includes('이야기로만'))) && J(Object.keys(SCREEN)) === J(T.games.items.map((x) => x.v)), J(got)];
+  });
+  check('놀이판 — 손짓한 날은 같이 하거나 대타를 맡기고, 둘이서 노는 날은 구경만. 혼자 노는 날은 늘 부른다', () => {
+    const two = hit({ it_chess: 1 }), alone = roll(D, day({ it_chess: 1 })), of = (st) => ARC.arcadeView(D, st).games[0], no = of(withVars(two, { game_invite: false })), yes = of(withVars(two, { game_invite: true })), one = of(alone);
+    return [!no.play.ok && !no.stand.ok && no.watch.ok && no.play.why.includes('둘이서 노는 판') && yes.play.ok && yes.stand.ok && yes.watch.ok && alone.vars.game_b === '' && alone.vars.game_invite === true && one.play.ok && one.stand.ok && !one.watch.ok && one.watch.why.includes('혼자라'), J([no, one])];
+  });
+  check('놀이판 — 대타로 둔 판도 매니저의 판이다. 끝난 한 줄이 다음 글에 한 번 실리고 비워지며, 날이 넘어가면 안 실린다', () => {
+    const s = hit({ it_chess: 1 }), t = ARC.arcadeTable(D, s, { game: 'omok', mode: 'stand' }, 'x'), g = ROOM.GAMES.omok.make(t.seed, t.ps); let n = 0; while (!g.over && n++ < 5000) g.act(g.think());
+    const out = ARC.record(D, s, { game: 'omok', line: g.line(), win: g.win, lose: g.win < 0 ? -1 : 1 - g.win, names: t.names }), told = withVars(s, out.changes), p1 = say(told), after = roll(D, told), late = say(withVars(told, { time_epoch: told.vars.time_epoch + 1440 }));
+    return [t.auto && t.names.includes('매니저') && t.ps.find((p) => p.me).skill === T.games.play.stand && out.changes.game_result.startsWith('오목: ') && out.line.includes('매니저') && p1.includes('[휴게실 결과]') && p1.includes(out.line) && after.vars.game_result === '' && !say(after).includes('[휴게실 결과]') && !late.includes('[휴게실 결과]') && told.arcade.n === 1, J([t.names, out.line])];
+  });
+  check('놀이판 — 식구마다 솜씨 · 버릇 · 모습 · 한마디가 있고, 여덟 표정의 얼굴 그림이 카드에 다 있다', () => {
+    const cfg = ARC.arcadeConfig(S), pics = new Set(Object.values(NAMES.people).flatMap((p) => p.face)), bad = [];
+    for (const p of READY) {
+      const q = cfg.people.find((x) => x.name === p.name), y = p.play;
+      if (!q || !y || Object.keys(q.lines).length !== ARC.LINES.length || Object.values(q.lines).some((l) => l.some((x) => !x.trim())) || ['start', 'good', 'bad'].some((k) => q.lines[k].length < 2) || !q.faces || ARC.MOODS.some((m) => !pics.has(q.faces[m])) || !/^#[0-9a-f]{6}$/.test(q.look.hair || '') || !ARC.STYLES.includes(q.look.style) || !ARC.FITS.includes(y.fit) || [y.skill, y.nerve, y.leak, y.bluff].some((v) => !(v >= 0 && v <= 1))) bad.push(p.name);
+    }
+    return [!bad.length && cfg.people.length === READY.length && cfg.shelf.length === T.games.items.length && new Set(READY.map((p) => p.play.color)).size === READY.length, J(bad)];
+  });
+  check('놀이판 — 아홉 종목이 이 봇의 식구로 끝까지 돌고, 구경하는 판은 다시 돌려도 같은 줄이다. 카드놀이는 넷이 앉고 다트는 앉은 둘이 한다', () => {
+    const base = roll(S, at(S, 4, 8, { upg_lounge: 3, ...Object.fromEntries(T.games.items.map((x) => ['it_' + x.v, 1])), ...Object.fromEntries(READY.flatMap((p) => [[p.id + '_in', true], [p.id + '_mood', 50], [p.id + '_cond', 50]])) }), 0.35), bad = [], seats = {};
+    for (const x of T.games.items) for (const id of SCREEN[x.v]) {
+      const t = ARC.arcadeTable(S, withVars(base, { game_item: x.name, game_invite: true }), { game: id, mode: id === 'poker' ? 'play' : 'watch' }, 'k');
+      if (!t || t.blocked) { bad.push([id, t && t.blocked]); continue; }
+      const run = () => { if (t.kind === 'watch') return WATCH.playOut(id, t.seed, t.ps.map(WV.dress)).line; const g = ROOM.GAMES[id].make(t.seed, t.ps); let n = 0; while (!g.over && n++ < 5000) g.act(g.think()); return g.over ? g.line() : ''; };
+      const a = run(); seats[id] = t.names.length; if (!a || a !== run() || /undefined|NaN/.test(a)) bad.push([id, a]);
+    }
+    return [!bad.length && seats.thief === T.games.play.table && seats.poker === T.games.play.table && seats.chess === 2 && seats.darts === 2 && Object.keys(seats).length === 9, J([bad, seats])];
+  });
+  check('놀이판 — [시설] 안의 [휴게실] 탭. 홈의 할 일이 그리로 가고, 새 판에서는 오락용품을 들이고 첫 장터 날이 지나야 보인다', () => {
+    const tab = S.party.tabs.find((t) => t.id === 'play'), todo = S.party.home.todo.find((t) => t.tab === 'play'), s = hit({ it_cards: 1 }), scr = screen(D, s, 'play'), un = (vars) => look(D, withVars(s, vars), 'un_play');
+    return [tab.under === 'works' && tab.panel === 'arcade' && !!todo && scr.includes('시설') && scr.includes('휴게실') && !!un({ seq_on: true }) && !un({ seq_on: true, it_cards: 0 }) && !un({ seq_on: true, time_epoch: s.vars.time_epoch - 3 * 1440 }) && !!un({ it_cards: 0 }) && S.arcade.result === 'game_result', J([tab.under, !!todo, un({ seq_on: true }), un({ seq_on: true, it_cards: 0 }), un({ seq_on: true, time_epoch: s.vars.time_epoch - 3 * 1440 }), un({ it_cards: 0 }), scr.slice(0, 160)])];
+  });
 }
 
 require('./test-orders')({ S, SC, check, fresh, withVars, turn, look, screen, J });

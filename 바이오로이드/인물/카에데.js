@@ -79,6 +79,11 @@ module.exports = {
     '첫날에 할 일': ['smile', '첫날은 일요일이에요. [주간 배정], [식단], [밭·목장]을 정하고 하루를 마치면 돼요. 준비되셨으면 [▶ 이대로 시작]을 눌러 주세요. 시작이 반이니, 반은 하신 거예요.'],
   }),
 
+  // 놀이판(games.js) — 휴게실 게임의 솜씨와 버릇(0~1), 게임기 속 모습, 판에서 하는 말. skill 모든 종목 · skills 종목마다 · nerve 겁 없음 · leak 얼굴에 드러남 · bluff 거짓 표정 · fit 함대
+  play: { color: '#5fae8a', skill: 0.6, skills: { poker: 0.75, thief: 0.7 }, nerve: 0.55, leak: 0.1, bluff: 0.6, fit: '균형',
+    look: { hair: '#7a8f6a', style: 'short', suit: '#2f4a40', trim: '#e8f0d8', skin: '#ffe6dc', deco: '#4f8fd0' },
+    say: { start: ['카드를 잡으니 이길 것 같은 카—드네요. 후후.', '천천히 하죠. 저는 느긋한 편이라서요.'], good: ['어머, 들어갔네요. 후후.', '이건 제법… 그렇죠?'], bad: ['어라. 한잔이 모자랐을지도 모르겠네요.', '이런, 판이 판판하지 않네요. …후후.'], win: ['이겼네요. 한잔 사 주시는 거죠? 우후후.'], lose: ['졌네요. 진 김에 한잔할까요.'], joker: ['…좋은 카드네요. 조크가 아니라요. 후후.'] } },
+
   loreKey: '카에데, Kaede',
   sheet: `### [Character Sheet: Kaede]
 

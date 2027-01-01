@@ -78,6 +78,11 @@ module.exports = {
     '첫날에 할 일': ['smile', '오늘은 일요일이에요. [주간 배정], [식단], [밭·목장]을 정하고 하루를 마치면 돼요. 그럼 [▶ 이대로 시작]을 눌러 보세요.'],
   }),
 
+  // 놀이판(games.js) — 휴게실 게임의 솜씨와 버릇(0~1), 게임기 속 모습, 판에서 하는 말. skill 모든 종목 · skills 종목마다 · nerve 겁 없음 · leak 얼굴에 드러남 · bluff 거짓 표정 · fit 함대
+  play: { color: '#8a6fe0', skill: 0.62, skills: { chess: 0.75, omok: 0.7, darts: 0.55 }, nerve: 0.4, leak: 0.7, bluff: 0.1, fit: '실드',
+    look: { hair: '#7a5fc0', style: 'twin', suit: '#2d2a50', trim: '#9fd0ff', skin: '#ffe6dc', deco: '#ffe45c' },
+    say: { start: ['규칙은 확인하셨나요? 반칙은 안 돼요.', '저는 봐드리지 않아요. 잘 부탁드려요.'], good: ['연습한 대로예요.', '보, 보셨나요? 지금 건 실력이에요.'], bad: ['그, 그건 무슨 의도인가요?!', '…다시 연습해 올게요.'], win: ['제가 이겼어요. …치, 칭찬은 됐어요!'], lose: ['분해요. 다음엔 꼭 이길 거예요.'], joker: ['아무것도 아니에요! 보지 마세요!'] } },
+
   loreKey: 'Kyouka, 쿄우카',
   sheet: `### [Character Sheet: Kyouka]
 

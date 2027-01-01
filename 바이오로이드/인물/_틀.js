@@ -74,6 +74,13 @@ module.exports = {
     '첫날에 할 일': ['smile', ''],
   }),
 
+  // 놀이판(games.js) — 휴게실 게임의 솜씨와 버릇(0~1), 게임기 속 모습, 판에서 하는 말(이 사람 말투로 한 줄씩, start · good · bad는 둘씩).
+  //   skill 모든 종목의 솜씨 · skills 종목마다(omok chess thief poker darts pool fleet race fight, 안 적은 종목은 skill) · nerve 겁 없음 · leak 얼굴에 드러남 · bluff 거짓 표정 · fit 함대(균형 · 주포 · 실드 · 편대 · 미사일)
+  //   look은 게임기 속 모습 — hair 머리 색 · style 머리 모양(twin · long · pony · short) · suit 옷 · trim 줄 · skin 살색 · deco 장식. 통째로 안 적으면 games.js의 PLAIN을 쓴다
+  play: { color: '#9cc2ff', skill: 0.5, nerve: 0.5, leak: 0.4, bluff: 0.2, fit: '균형',
+    look: { hair: '#2a2230', style: 'long', suit: '#3b3550', trim: '#f4e3ea', skin: '#ffe0cf' },
+    say: { start: ['', ''], good: ['', ''], bad: ['', ''], win: [''], lose: [''], joker: [''] } },
+
   // 로어북 — 카드에 쓴 시트 그대로. 고치면 카드와 같이. voice가 비었으면 메신저가 말투 줄(Speech: 또는 성격:)을 읽는다
   loreKey: '',       // 이 시트를 부르는 말 — '반디, Firefly'처럼 쉼표로
   sheet: ``,

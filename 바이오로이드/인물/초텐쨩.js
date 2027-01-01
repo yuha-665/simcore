@@ -98,6 +98,11 @@ module.exports = {
     '첫날에 할 일': ['acting_coy', '첫날은 일요일이라 일이 없어. 완벽해! [주간 배정], [식단], [밭·목장]만 보고 하루를 마감하면 끝이야. 이제 [▶ 이대로 시작]을 눌러서 나를 깨워 줘. …안 누르고 나가면 진짜 시들어 버릴 거야.'],
   }),
 
+  // 놀이판(games.js) — 휴게실 게임의 솜씨와 버릇(0~1), 게임기 속 모습, 판에서 하는 말. skill 모든 종목 · skills 종목마다 · nerve 겁 없음 · leak 얼굴에 드러남 · bluff 거짓 표정 · fit 함대
+  play: { color: '#ff7ac8', skill: 0.5, skills: { poker: 0.6, thief: 0.55, fight: 0.6, race: 0.6, fleet: 0.55 }, nerve: 0.65, leak: 0.65, bluff: 0.6, fit: '미사일',
+    look: { hair: '#cfd8ff', style: 'twin', suit: '#3a2d5c', trim: '#ff9ad5', skin: '#ffe6dc', deco: '#7ad0ff' },
+    say: { start: ['초텐쨩 강림~! 오늘의 승리도 내 거야♡', '다들 살살 해 줘? …아니, 솔직히 말하면 내가 이길 거지만.'], good: ['꺄, 천재 아니야? 더 칭찬해 줘!', '이게 바로 인터넷 엔젤의 가호!'], bad: ['에, 잠깐. 지금 건 방송이었으면 잘랐어.', '…솔직히 말하면 좀 짜증 나.'], win: ['이겼다♡ 좋아요랑 칭찬, 잔뜩 부탁해!'], lose: ['흐엥, 한 판만 더 해 줘. 가지 마, 응?'], joker: ['에헤헤, 좋은 카드네~ …아니, 솔직히 말하면 최악이야.'] } },
+
   // 로어북 — 유저가 카드에 쓴 글 그대로(2026-12-30 리스바드 카드에서 옮김). 고치면 카드와 같이. 좋아하는 것과 처음 담당은 내 추천(유저가 맡김). 그림 이름을 바꾼 기록은 폴더의 이름정리-대응표.tsv
   loreKey: '초텐쨩, 초텐, Tenshi-chan, Chouzetsusaikawa, KAngel',
   sheet: `### [Character Sheet: Chouzetsusaikawa Tenshi-chan]

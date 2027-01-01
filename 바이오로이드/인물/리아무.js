@@ -79,6 +79,11 @@ module.exports = {
     '첫날에 할 일': ['proud', '첫날은 일요일! [주간 배정], [식단], [밭·목장] 정하고 마감하면 돼. [▶ 이대로 시작] 누르면 내 차례지? 리아무 간다!'],
   }),
 
+  // 놀이판(games.js) — 휴게실 게임의 솜씨와 버릇(0~1), 게임기 속 모습, 판에서 하는 말. skill 모든 종목 · skills 종목마다 · nerve 겁 없음 · leak 얼굴에 드러남 · bluff 거짓 표정 · fit 함대
+  play: { color: '#ff6fae', skill: 0.4, skills: { fight: 0.55, race: 0.5 }, nerve: 0.6, leak: 0.85, bluff: 0.15, fit: '미사일',
+    look: { hair: '#ff9ac8', style: 'short', suit: '#3a3048', trim: '#7ad0ff', skin: '#ffe6dc', deco: '#7ad0ff' },
+    say: { start: ['리아무 등판! 오늘이야말로 인생 역전 각!', '어차피 질 거 알지만 일단 간다…'], good: ['오, 이거 떡상? 떡상이지?', '봤냐! 리아무도 하면 한다고!'], bad: ['아 망했어, 인생 끝났어.', '역시 나 같은 게 나대면 안 됐어…'], win: ['이겼어?! 진짜?! 칭찬해 주신 분 평생 모시겠습니다!'], lose: ['응 알았어, 예상했어. 그래도 끝까지는 했다?'], joker: ['아니 왜 나한테만 이런 게 와?! 불공평해!'] } },
+
   loreKey: '리아무, Riamu',
   sheet: `### [Character Sheet: Riamu]
 

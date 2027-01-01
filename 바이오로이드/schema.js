@@ -759,7 +759,7 @@ function buildSchema(people, pics) {
   ];
   S.actions = [...START.actions, DELIVER, ...SIDE.actions, ...SHOP_ACTIONS, ...CRAFT.actions, ...SHOP.actions, ...DAYS.actions, ...WX.actions, ...TANK_ACTIONS, ...LIVE.actions, WORK.action, ...DATE.actions, ...VOYAGE.actions, ...VOW.actions, ...PAPER.actions, SLEEP];
   S.scenario = STORY.scenario;
-  S.bonds = BOND.bonds; S.gazette = PAPER.gazette;
+  S.bonds = BOND.bonds; S.gazette = PAPER.gazette; S.arcade = GAMES.arcade;   // 🕹️ 놀이판(rev 67) — games.js
   S.stream = LIVE.stream; S.achievements = FEATS.achievements;
   S.papers = buildPapers({ people, goods: GOODS, book: BOOK, incomes: IN, outgoes: OUT, buyers: BUYERS, icons: GOOD_ICON, none: NONE, more: [UNLOCK.paper, CRAFT.paper, ...BIRTH.papers, YE.paper, FOLK.paper, ...DUN.papers, DATE.paper, ...VOYAGE.papers, VOW.paper, PLANET.paper, ...DAYS.papers] });   // 🧾 결과 종이 — papers.js
 
@@ -910,6 +910,7 @@ function buildSchema(people, pics) {
       { id: 'talk', label: '메신저', icon: '💬', panel: 'messenger' },   // 숫자는 안 읽은 톡, 밑글은 마지막 말 — 엔진이 채운다
       BOND.tab, VOW.tab, BIRTH.tab,
       LIVE.tab,
+      GAMES.tab,
       PAPER.tab,
       DAYS.tab,
       { id: 'sky', label: '일기예보', icon: '🌤️', sub: `{${SUN} ? "다음 주 " : ""}{sky_week}`, note: '일요일 아침에 다음 한 주가 나온다. 예보는 늘 맞는다 — 쉬는 날과 나들이를 여기에 맞춘다.', actions: WX.tab.actions, actionInfo: WX.tab.actionInfo, template: SKY_TPL },
@@ -1012,7 +1013,7 @@ function buildSchema(people, pics) {
   // 게이지 — 작중 시간으로 찬다(채팅 속도가 빈도를 정하지 않게). 하루 8이면 평균 보름 남짓에 한 번꼴, 터진 뒤 이틀은 안 찬다. 지옥은 나쁜 일이 끼는 만큼 더 빨리 찬다(levels의 pace).
   // ⏩는 사건 날을 미리 보고 그 아침에서 선다. 사건 표는 events.js. 식구 사이의 사건은 제 줄기로 따로 찬다(folk.js) — ⏩로 건너뛴 날은 안 센다.
   S.rules = {
-    onTurn: [...DAYS.onTurn, ...BIRTH.onTurn, ...FOLK.onTurn, ...VOYAGE.onTurn, GAMES.onTurn, SIDE.onTurn],
+    onTurn: [...DAYS.onTurn, ...BIRTH.onTurn, ...FOLK.onTurn, ...VOYAGE.onTurn, ...GAMES.onTurn, SIDE.onTurn],
     randomEvents: { gauge: { perDay: byHard((h) => h.pace), jitter: 0.5, cooldown: 2 }, streams: [FOLK.stream], gap: FOLK.gap, table: [...HAPPEN.table, ...FOLK.table] },
     events: [
       { ...START.begin, effects: [...START.begin.effects, ...UNLOCK.begin, ...VISIT.begin, ...people.map((p) => ({ set: `${p.id}_birth`, expr: `start_who == ${Q(p.name)} and elapsed == 0 ? year + "-" + month + "-" + dom : ${p.id}_birth` }))] },   // 첫 사람은 인수하는 날 아침에 깨어난다
@@ -1041,7 +1042,7 @@ function buildSchema(people, pics) {
     ],
   };
   // 새 시작 프리셋은 없다 — 난이도까지 첫 화면에서 고른다(start.js). 난이도 = numbers.js의 levels(값 · 생산량 · 이자 · 품질 · 시세 · 사건 속도). 지옥에만 있는 사건은 events.js의 hell_*
-  S.directives = [...START.directives, ...WORK.directives, ...DATE.directives, ...VOW.directives, ...BIRTH.directives, ...YE.directives, ...FOLK.directives, ...WX.directives, ...PLANET.directives, ...VOYAGE.directives, GAMES.directive];
+  S.directives = [...START.directives, ...WORK.directives, ...DATE.directives, ...VOW.directives, ...BIRTH.directives, ...YE.directives, ...FOLK.directives, ...WX.directives, ...PLANET.directives, ...VOYAGE.directives, ...GAMES.directives];
 
   // ═══ 상태창 · 현황 · 지시문 · 보조 ═══
   // 상태창은 화면용, 메인이 값을 받는 통로는 promptState.template뿐(금지 #9). 자리표시자는 식 값 그대로라 단위를 직접 쓴다.

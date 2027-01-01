@@ -98,6 +98,11 @@ module.exports = {
     '첫날에 할 일': ['determined', '첫날은 일요일이라 일이 없어요! [주간 배정], [식단], [밭·목장] 세 개만 보고 하루를 마감하면 준비 끝이에요. 그럼 [▶ 이대로 시작]을 눌러요. 제가 먼저 인사할 테니까 놀라지 마요!'],
   }),
 
+  // 놀이판(games.js) — 휴게실 게임의 솜씨와 버릇(0~1), 게임기 속 모습, 판에서 하는 말. skill 모든 종목 · skills 종목마다 · nerve 겁 없음 · leak 얼굴에 드러남 · bluff 거짓 표정 · fit 함대
+  play: { color: '#7fb8ff', skill: 0.45, skills: { darts: 0.3, pool: 0.3, fight: 0.7, race: 0.55 }, nerve: 0.7, leak: 0.75, bluff: 0.1, fit: '편대',
+    look: { hair: '#dfeeff', style: 'short', suit: '#2b3f6e', trim: '#ffd75e', skin: '#ffe6d8', deco: '#ffd75e' },
+    say: { start: ['좋아, 한다면 제대로 한다! 준비됐어?', '잠깐, 규칙 한 번만 더 말해 줘. 빨리!'], good: ['어? 됐다! 지금 된 거 맞지?', '봤어? 방금 그거 봤어?'], bad: ['에엑, 왜?! 이상하잖아 이거!', '아, 힘이 너무 들어갔다…'], win: ['이겼다! 이건 실력이야, 실력!'], lose: ['으으, 분하다. 다음엔 진짜 안 져.'], joker: ['아무것도 아니야! 진짜 아무것도 아니라니까?!'] } },
+
   // 로어북 — 유저가 카드에 쓴 글 그대로(2026-12-30 리스바드 카드에서 옮김). 고치면 카드와 같이
   loreKey: '아마네, 카나타, Amane, Kanata',
   sheet: `### [Character Sheet: Amane Kanata]

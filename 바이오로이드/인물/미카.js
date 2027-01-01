@@ -78,6 +78,11 @@ module.exports = {
     '첫날에 할 일': ['smile', '첫날은 일요일이야. [주간 배정], [식단], [밭·목장]을 정한 뒤 하루를 마치면 돼. 자, [▶ 이대로 시작] 누르고 기분 좋게 가자★'],
   }),
 
+  // 놀이판(games.js) — 휴게실 게임의 솜씨와 버릇(0~1), 게임기 속 모습, 판에서 하는 말. skill 모든 종목 · skills 종목마다 · nerve 겁 없음 · leak 얼굴에 드러남 · bluff 거짓 표정 · fit 함대
+  play: { color: '#ff6fa8', skill: 0.58, skills: { darts: 0.65, pool: 0.65 }, nerve: 0.7, leak: 0.5, bluff: 0.45, fit: '편대',
+    look: { hair: '#ff8fc0', style: 'pony', suit: '#3a2848', trim: '#ffe45c', skin: '#ffe6dc', deco: '#ffe45c' },
+    say: { start: ['넘버원은 내 거야. 그렇지? 응?', '연습해 왔거든. 각오해★'], good: ['봤지? 이게 넘버원이야★', '좋아, 느낌 왔어!'], bad: ['잠, 잠깐만! 지금 건 손톱이 걸린 거야.', '으, 아직 연습이 모자랐나…'], win: ['역시 넘버원★ 어때, 멋있었지? 응?'], lose: ['분해! 연습해서 다시 올 테니까 기다려.'], joker: ['아무것도 아니거든? …진짜야, 응.'] } },
+
   loreKey: 'Mika, 미카',
   sheet: `### [Character Sheet: Mika]
 

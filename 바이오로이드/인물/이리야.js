@@ -78,6 +78,11 @@ module.exports = {
     '첫날에 할 일': ['smile', '오늘은 일요일이니까 [주간 배정], [식단], [밭·목장]을 정하고 하루를 마치면 돼. 준비됐지? [▶ 이대로 시작] 누르면 드디어 첫 화야!'],
   }),
 
+  // 놀이판(games.js) — 휴게실 게임의 솜씨와 버릇(0~1), 게임기 속 모습, 판에서 하는 말. skill 모든 종목 · skills 종목마다 · nerve 겁 없음 · leak 얼굴에 드러남 · bluff 거짓 표정 · fit 함대
+  play: { color: '#e05a6a', skill: 0.45, skills: { fight: 0.6, race: 0.55, thief: 0.4 }, nerve: 0.45, leak: 0.85, bluff: 0.05, fit: '미사일',
+    look: { hair: '#f4f0f6', style: 'long', suit: '#5a3048', trim: '#ffd9e6', skin: '#ffe8dc', deco: '#e05a6a' },
+    say: { start: ['좋아, 해 보자! 만화에선 이럴 때 주인공이 이기거든.', '자, 잘 부탁해! …긴장되네.'], good: ['해냈다! 지금 거 완전 필살기였지?', '에헤헤, 실력 봤어?'], bad: ['에에~?! 잠깐만! 뭐야 그게!', '아, 아니거든! 일부러 그런 거거든!'], win: ['이겼다! 이게 바로 주인공의 힘!'], lose: ['으으, 졌어… 한 판 더 하면 안 돼?'], joker: ['아, 아니거든! 이상한 거 안 뽑았거든!'] } },
+
   loreKey: 'Illya, 이리야',
   sheet: `### [Character Sheet: Illya]
 

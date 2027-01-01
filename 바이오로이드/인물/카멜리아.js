@@ -98,6 +98,11 @@ module.exports = {
     '첫날에 할 일': ['seductive_smile', '첫날은 일요일이라 일이 없어. [주간 배정], [식단], [밭·목장]만 정하고 하루를 마감하면 끝이야. 이제 [▶ 이대로 시작]을 눌러서 날 깨워 봐. 재밌는 사람이면… 오래 곁에 있어 줄게.'],
   }),
 
+  // 놀이판(games.js) — 휴게실 게임의 솜씨와 버릇(0~1), 게임기 속 모습, 판에서 하는 말. skill 모든 종목 · skills 종목마다 · nerve 겁 없음 · leak 얼굴에 드러남 · bluff 거짓 표정 · fit 함대
+  play: { color: '#d23b54', skill: 0.7, skills: { thief: 0.8, poker: 0.85, darts: 0.8, pool: 0.8, chess: 0.6, fight: 0.8 }, nerve: 0.8, leak: 0.1, bluff: 0.85, fit: '미사일',
+    look: { hair: '#f1ecf0', style: 'twin', suit: '#2a1c2c', trim: '#d23b54', skin: '#ffe6dc', deco: '#1b1420' },
+    say: { start: ['시시하게 끝내지 마, 응?', '이기면 뭐 해 줄 거야?'], good: ['어머, 그걸 놔뒀네?', '후후, 잡았다.'], bad: ['흐응… 제법이잖아.', '재밌어지네.'], win: ['벌써 끝? 난 이제 잠이 깼는데.'], lose: ['졌네. 좋아, 이번엔 네 소원 들어줄게.'], joker: ['후후, 좋은 거 뽑았다. …궁금해?'] } },
+
   // 로어북 — 유저가 카드에 쓴 글 그대로(2026-12-30 리스바드 카드에서 옮김). 고치면 카드와 같이. 좋아하는 것과 처음 담당은 내 추천
   loreKey: '카멜리아, Camellya',
   sheet: `### [Character Sheet: Camellya]

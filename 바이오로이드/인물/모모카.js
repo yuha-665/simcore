@@ -78,6 +78,11 @@ module.exports = {
     '첫날에 할 일': ['smile', '오늘은 일요일이니 [주간 배정], [식단], [밭·목장]을 정하고 하루를 마쳐요. 준비되시면 [▶ 이대로 시작]을 눌러 주시와요.'],
   }),
 
+  // 놀이판(games.js) — 휴게실 게임의 솜씨와 버릇(0~1), 게임기 속 모습, 판에서 하는 말. skill 모든 종목 · skills 종목마다 · nerve 겁 없음 · leak 얼굴에 드러남 · bluff 거짓 표정 · fit 함대
+  play: { color: '#e8c14a', skill: 0.5, skills: { chess: 0.6, darts: 0.35 }, nerve: 0.5, leak: 0.35, bluff: 0.5, fit: '균형',
+    look: { hair: '#f2d98a', style: 'short', suit: '#5a3a4a', trim: '#fff3c4', skin: '#ffe8dc', deco: '#8fd0a0' },
+    say: { start: ['우훗, 이 모모카가 상대해 드리지요.', '살살 해 주시와요?'], good: ['어머, 잘되었네요. 우훗.', '이 정도는 숙녀의 소양이랍니다.'], bad: ['…이, 이런 건 처음이라 그렇답니다.', '다시 한 번, 제 손으로 하겠어요.'], win: ['우훗, 모모카의 승리랍니다. 차 한 잔 부탁드려도 될까요?'], lose: ['분하지만… 다음에는 꼭 해내겠어요.'], joker: ['어머. …아무것도 아니랍니다, 우훗.'] } },
+
   loreKey: 'Momoka, 모모카',
   sheet: `### [Character Sheet: Momoka]
 

@@ -252,6 +252,7 @@ module.exports = {
   } },
   games: {
     chance: 60, cond: [2, 2, 3, 3], mood: [4, 5, 5, 6],   // 휴게실 기본 → 3단계, 한 판에 참여한 사람마다
+    play: { stand: 0.55, table: 4 },   // 놀이판(rev 67) — 대타의 솜씨(0~1, 보통보다 조금 위) · 도둑잡기와 포커에 앉는 사람 수(모자라면 쉬는 식구가 낀다)
     items: [
       { v: 'cards', name: '트럼프', icon: '🃏', level: 0, cost: 30 },
       { v: 'chess', name: '체스·오목 세트', icon: '♟️', level: 0, cost: 50 },

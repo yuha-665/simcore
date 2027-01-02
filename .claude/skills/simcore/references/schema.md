@@ -1033,7 +1033,7 @@ int/float 라벨에 "계절 (0겨울 1봄 2여름 3가을)"처럼 **한 자리 �
   멤버가 아니면(me 위조 포함) 버린다.
 - **정해 둔 방 (v1.41.0, 태블릿 봇 전용 — `docs/design-바이오로이드-톡방.md`)** — `rooms`를 적으면 유저가 방을 파는 대신 봇이 정한 방이 열린다. `contactsVar`는 필요 없고 `party.tabs`에 `panel: 'messenger'`인 탭이 꼭 있어야 한다(없으면 오류). 본보기 = `바이오로이드/talk.js`
   - `rooms[] { id, label?, icon?, sub?, members, when?, notice? }` — `members`는 이름 또는 `{ name, when }`. 둘 이상 적으면 단체방이고 지금 있는 사람이 둘부터 열린다. `notice: true`는 알림 전용(글칸 없음). 닫힌 방은 숨되 대화는 남는다(`room.hidden`)
-  - `notices[] { id, room, from?, when, key?, title?, text, go?, quiet? }` — 시스템이 쓰는 톡, AI 호출 없음. `when`이 참이 되거나 참인 채로 `key` 값이 바뀌면 한 통(`state.msgr.seen`). **⏩로 여러 날을 건너뛰면 중간의 거짓을 못 본다 — 주마다 와야 하는 것은 `key: 'week'`.** 응답 단계 끝과 즉시 액션 뒤에 본다. `quiet: true`는 안 읽음과 변화 카드를 안 올린다(내가 누른 일의 영수증)
+  - `notices[] { id, room, from?, when, key?, title?, text, go?, quiet? }` — 시스템이 쓰는 톡, AI 호출 없음. v1.79.1부터 규칙은 전체 방을 합쳐 256개까지(이전 160개). `when`이 참이 되거나 참인 채로 `key` 값이 바뀌면 한 통(`state.msgr.seen`). **⏩로 여러 날을 건너뛰면 중간의 거짓을 못 본다 — 주마다 와야 하는 것은 `key: 'week'`.** 응답 단계 끝과 즉시 액션 뒤에 본다. `quiet: true`는 안 읽음과 변화 카드를 안 올린다(내가 누른 일의 영수증)
   - `people{이름} { voice, now, status, away: { when, say }, onTalk }` — `away`면 AI를 안 부르고 보낸 톡만 남는다. `onTalk`는 내가 오늘 말을 건 방에서 그 사람의 **그날 첫 답장**에 한 번(`state.msgr.talked`)
   - `context` — 선톡 · 답장 요청에 붙는 지금. `carry: 'day'` — 사람과 나눈 마지막 방 하나의 오늘 말이 본편에(활성 단추 없음). 알림만 온 방은 안 싣는다
   - 화면 `core/msgrapp.js`(`data-sctk-*`), 끼우기 · 보내기는 어댑터 `talkBody` · `talkSend`. 시험 `테스트/test-talk.js`(규칙) · `test-talk-ui.js`(진짜 크롬)

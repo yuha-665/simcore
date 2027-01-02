@@ -41,7 +41,7 @@ const CAPS = {
   MSGS_PER_ROOM: 60, MSG_LEN: 300, ROOM_NAME: 20,
   IN_PER_TURN: 3, INJECT_N: 10, INJECT_LEN: 120,
   LETTER_LEN: 600, LETTER_INJECT_N: 6, LETTER_INJECT_LEN: 240,   // medium 'letter' — 한 통이 길고 통수는 적다
-  ROOMS: 40, ROOM_PEOPLE: 36, NOTICES: 160, VOICES: 4000, TITLE: 40, KEEP_ROOM: 40, KEEP_NOTICE: 20,   // 정해 둔 방 (v1.41.0)
+  ROOMS: 40, ROOM_PEOPLE: 36, NOTICES: 256, VOICES: 4000, TITLE: 40, KEEP_ROOM: 40, KEEP_NOTICE: 20,   // 정해 둔 방 (v1.41.0)
 };
 const isLetter = (cfg) => cfg?.medium === 'letter';
 /** 한 통 길이 상한 — 문자 300 / 편지 600 */

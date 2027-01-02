@@ -434,10 +434,13 @@ console.log('━━ 두 사람 · 배양 ━━');
     const t = turn(TWO, s, {}).state, has = (x) => J(x.meta.pendingNotifies || []).includes('카나타가 눈을 떴다');
     return [s.vars.b_in === true && has(s) && !has(t), J([s.vars.b_in, has(s), has(t)])];
   });
-  check('스무 명까지 늘려도 만들어진다 — 엔진의 상한(톡방 · 배정)에 안 걸린다', () => {
-    const more = Array.from({ length: Math.max(0, 20 - READY.length) }, (_, i) => ({ ...READY[READY.length - 1], id: 'x' + i, name: '새사람' + i, key: 'new' + i, start: false })), all = [...READY, ...more], pics = PICS[READY[READY.length - 1].key];
+  check('스물한 명 이상 — 배정과 개인 톡방, 여섯 가지 알림이 마지막 식구까지 있다', () => {
+    const size = Math.max(21, READY.length);
+    const more = Array.from({ length: size - READY.length }, (_, i) => ({ ...READY[READY.length - 1], id: 'x' + i, name: '새사람' + i, key: 'new' + i, start: false })), all = [...READY, ...more], pics = PICS[READY[READY.length - 1].key];
     const B = buildSchema(all, { ...PICS, ...Object.fromEntries(more.map((p) => [p.key, pics])) }), v = validateSchema(B);
-    return [!v.errors.length && B.schedule.crew.length === 20 && B.messenger.rooms.length === 24, J([v.errors.slice(0, 3), B.schedule.crew.length, B.messenger.rooms.length])];
+    return [!v.errors.length && B.schedule.crew.length === size && B.messenger.rooms.length === size + 4 &&
+      READY.every((p) => ['hello', 'eve', 'call', 'sulk', 'vow', 'air'].every((k) => B.messenger.notices.some((n) => n.id === p.id + '_' + k && n.room === p.id))),
+      J([v.errors.slice(0, 3), B.schedule.crew.length, B.messenger.rooms.length, B.messenger.notices.length])];
   });
   check('배양값 — 나간 값은 안 바뀌고, 사람이 늘면 규칙대로 이어진다', () => { const c = T.cost.사람, was = [1650, 2650, 3850, 5200, 6700, 8350, 10150], step = c.slice(2).map((x, i) => x - c[i + 1]); return [c.length === PEOPLE.length - 1 && was.every((x, i) => c[i] === x) && step.every((x, i) => x === 1200 + 150 * i), J(c)]; });
   check('배양값 — 몇 번째 사람인지로 오른다 (셋째는 2,650)', () => { const g = [look(TWO, fresh(TWO), 'grow_cost'), look(TWO, fresh(TWO, { b_in: true }), 'grow_cost')]; return [J(g) === J([1650, 2650]), J(g)]; });
@@ -2548,8 +2551,13 @@ console.log('━━ 🫂 식구 사이의 사건 ━━');
   const FK = require('./folk'), F = T.folk, { evaluate } = SC.require('expr'), [A, B] = PEOPLE, all = Object.fromEntries(PEOPLE.map((p) => [`${p.id}_in`, true]));
   const still = (id) => { const q = JSON.parse(J(S)); q.rules.randomEvents.table = q.rules.randomEvents.table.filter((e) => e.id === id); q.rules.events = q.rules.events.filter((e) => e.id === 'duel_wish'); return q; };
   /** 식구 모두 · 사건 하나만 든 봇의 월요일 아침 — 화요일에 터뜨린 것까지. 뽑히는 사람은 only로 좁힌다 */
-  const stage = (id, v = {}) => { const bot = still(id), s0 = fresh(bot, { ...all, interest_paid: true, order_good: '우유', order_left: 0, day_seen: '', credits: 900, feed: 200, power: 100, weather: '맑음', temp: 20, ...MILD, re_gauge_folk: 99, ...v }), st = turn(bot, s0, { arm: ['sleep'] }).state; return { bot, st, ev: engine.pendingChoiceEvent(bot, st) }; };
-  const choose = (bot, st, n, opt = {}) => { const s = JSON.parse(J(st)); if (!engine.pickChoice(bot, s, n - 1).ok) throw new Error('잠김'); s.meta.pendingChoicePick = n - 1; return turn(bot, s, opt); };
+  const stage = (id, v = {}) => {
+    const bot = still(id);
+    // 이 시험은 사건 하나만 일으킨다. 낮 방문을 뽑으면 식구 사건이 정상적으로 쉬므로, 시험용 밤에는 방문을 뽑지 않는다.
+    bot.actions.find((a) => a.id === 'sleep').effects.find((e) => e.set === 'visit_kind').expr = '0';
+    const s0 = fresh(bot, { ...all, interest_paid: true, order_good: '우유', order_left: 0, day_seen: '', credits: 900, feed: 200, power: 100, weather: '맑음', temp: 20, ...MILD, re_gauge_folk: 99, ...v }), st = turn(bot, s0, { arm: ['sleep'] }).state; return { bot, st, ev: engine.pendingChoiceEvent(bot, st) };
+  };
+  const choose = (bot, st, n, opt = {}) => { const s = JSON.parse(J(st)); const picked = engine.pickChoice(bot, s, n - 1); if (!picked.ok) throw new Error(picked.reason); s.meta.pendingChoicePick = n - 1; return turn(bot, s, opt); };
   const idOf = (name) => PEOPLE.find((p) => p.name === name)?.id, diff = (a, b, k) => b.vars[k] - a.vars[k], sleeps = (bot, st, n, see = () => {}) => { let s = st; for (let i = 0; i < n; i++) { const t = turn(bot, s, { arm: ['sleep'] }); s = t.state; see(t, i); } return s; };
 
   check('사람마다의 글 — 다섯 줄과 톡 둘. 이름이 들고, 길이가 맞고, 숫자와 나이 이야기가 없다', () => {

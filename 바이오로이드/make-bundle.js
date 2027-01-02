@@ -49,7 +49,7 @@ function build() {
     key: ' __simcore_never__', comment: '⚙simcore', content: JSON.stringify(SCHEMA), mode: 'normal', insertorder: 0,
     alwaysActive: false, secondkey: '', selective: false, useRegex: false, bookVersion: 2, id: uuidOf('⚙simcore'),
   };
-  return { simcoreBundle: 1, id: 'bioroid-tycoon', rev: 68, name: '바이오로이드 타이쿤', lorebook: [schemaEntry, ...CARD.map((l) => ({ ...l }))] };
+  return { simcoreBundle: 1, id: 'bioroid-tycoon', rev: 69, name: '바이오로이드 타이쿤', lorebook: [schemaEntry, ...CARD.map((l) => ({ ...l }))] };
 }
 
 console.log('━━ 바이오로이드 번들 ━━');

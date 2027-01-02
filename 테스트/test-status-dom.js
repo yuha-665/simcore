@@ -47,9 +47,7 @@ const HOST = `
   const shot = async (n) => { if (out) { fs.mkdirSync(out, { recursive: true }); await p.screenshot({ path: path.join(out, n + '.png') }); } };
 
   // 전체화면은 탭을 겹쳐 높이를 맞춘다. 라디오만 바뀌고 열일곱째부터 본문이 계속 숨었던 경우.
-  await fresh();
-  await p.setViewportSize({ width: 1920, height: 1080 });
-  const missing = await p.evaluate((saved) => {
+  const checkTabs = (saved) => p.evaluate((saved) => {
     const vn = R('vn'), cfg = vn.vnConfig(schema);
     session.current = engine.reconcileState(schema, saved);
     paint(5, vn.renderVnMessage('점검', {
@@ -64,9 +62,17 @@ const HOST = `
       const shown = panels.filter((el) => el.offsetHeight && getComputedStyle(el).visibility === 'visible');
       if (shown.length !== 1 || shown[0] !== panels[i] || !shown[0].innerText.trim()) bad.push(tab.textContent);
     }
-    return { total: tabs.length, bad };
-  }, require('../바이오로이드/점검세이브/67-스무-사람.json').current);
-  ck('전체화면에서 오늘 · 스무 사람 · 창고부터 장부까지 고른 탭 본문 하나만 보인다', missing.total === 25 && !missing.bad.length, J(missing));
+    return { labels: tabs.map((t) => t.textContent), bad };
+  }, saved);
+  for (const [file, width, height] of [['67-스무-사람', 1920, 1080], ['75-소라와-스물한-사람', 1920, 1080], ['75-소라와-스물한-사람', 390, 844]]) {
+    await fresh();
+    await p.setViewportSize({ width, height });
+    const saved = require('../바이오로이드/점검세이브/' + file + '.json').current;
+    const { labels, bad } = await checkTabs(saved);
+    const people = bio.schedule.crew.filter((c) => saved.vars[c.id + '_in']).map((c) => c.label);
+    ck('전체화면에서 오늘 · 식구 · 창고부터 장부까지 고른 탭 본문 하나만 보인다 — ' + file + ' ' + width,
+      labels.length === people.length + 5 && !bad.length && J(labels.slice(1, 1 + people.length)) === J(people) && labels.includes('소라') === (file === '75-소라와-스물한-사람'), J({ labels, bad }));
+  }
 
   // ── 제자리에서 고치기 ──
   await fresh();

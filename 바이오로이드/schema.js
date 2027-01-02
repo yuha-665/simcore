@@ -170,7 +170,7 @@ const byRoll = (list, x) => list.slice(0, -1).reduceRight((rest, v, i) => `(${x}
 /**
  * @param people 인물표에서 그림이 있는 사람만 (첫 사람은 start)
  * @param pics { [key]: { face: [값…], scene: [값…] } } — 번호와 앞 두 칸(인물·의상)을 뗀 값
- * @param more { faces: Set } — 놀이판이 번호로 부를 수 있는 얼굴 그림 이름(안 주면 에셋-이름.json 전부). 공개용 17인판이 두 카드에 다 있는 것만 넘긴다
+ * @param more { faces?: Set, growSlots?: number } — growSlots는 배양비 표에 실을 칸 수(기본은 전체). faces — 놀이판이 번호로 부를 수 있는 얼굴 그림 이름(안 주면 에셋-이름.json 전부). 공개용 17인판이 두 카드에 다 있는 것만 넘긴다
  */
 function buildSchema(people, pics, more = {}) {
   const lead = people.find((p) => p.start) || people[0], cands = people;   // 첫 사람은 첫 화면에서 고른다(start_who) — lead는 처음 골라져 있는 사람일 뿐이고, 안 고른 사람은 누구든 배양할 수 있다
@@ -337,7 +337,7 @@ function buildSchema(people, pics, more = {}) {
   // ═══ 파생 ═══
   const isNew = (x) => cands.map((p) => `(${x} == ${Q(p.name)} and not ${p.id}_in)`).join(' or ') || 'false';
   const joined = people.map((p) => `(${p.id}_in ? 1 : 0)`).join(' + ');
-  const costOf = T.cost.사람;
+  const costOf = T.cost.사람.slice(0, more.growSlots);
   S.derived = [
     { id: 'week', label: '주차', expr: 'max(1, floor((elapsed - 1) / 7) + 1)', format: '{v}주차' },   // 4월 1일(일)은 1주차에 붙는다 — 주차는 월요일에 바뀐다
     ...START.derived,

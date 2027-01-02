@@ -1,7 +1,7 @@
 //@name simcore
 //@api 3.0
-//@version 1.79.0
-//@display-name SimCore (시뮬 엔진) v1.79.0 🕹️ 놀이판 — 태블릿에서 하는 작은 게임
+//@version 1.79.1
+//@display-name SimCore (시뮬 엔진) v1.79.1 💬 메신저 알림 규칙 확장
 //@arg aux_model_mode string auto=환경 자동 판별(기본, 권장) / aux=직접 호출 강제 / lua=루아 브리지 강제 / off=상태 자동갱신 끄기 · 비워 두면 지난 설정
 //@arg module_assets string off=모듈 에셋 안 읽음(기본, 빠름) / on=활성 모듈의 추가 에셋까지 읽음(이미지가 모듈에 사는 봇용, 느림) · 비워 두면 지난 설정
 //@link https://github.com/yuha-665/simcore-release SimCore 배포처
@@ -10508,7 +10508,7 @@ const CAPS = {
   MSGS_PER_ROOM: 60, MSG_LEN: 300, ROOM_NAME: 20,
   IN_PER_TURN: 3, INJECT_N: 10, INJECT_LEN: 120,
   LETTER_LEN: 600, LETTER_INJECT_N: 6, LETTER_INJECT_LEN: 240,   // medium 'letter' — 한 통이 길고 통수는 적다
-  ROOMS: 40, ROOM_PEOPLE: 36, NOTICES: 160, VOICES: 4000, TITLE: 40, KEEP_ROOM: 40, KEEP_NOTICE: 20,   // 정해 둔 방 (v1.41.0)
+  ROOMS: 40, ROOM_PEOPLE: 36, NOTICES: 256, VOICES: 4000, TITLE: 40, KEEP_ROOM: 40, KEEP_NOTICE: 20,   // 정해 둔 방 (v1.41.0)
 };
 const isLetter = (cfg) => cfg?.medium === 'letter';
 /** 한 통 길이 상한 — 문자 300 / 편지 600 */

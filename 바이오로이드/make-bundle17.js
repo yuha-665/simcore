@@ -1,4 +1,4 @@
-// 공개 배포용 17인판 번들 — 20인 봇의 지금 소스에서 지난 공개본에 있는 사람만 골라 스키마를 새로 짓고, 나머지 로어북은 지난 공개본 그대로 둔다.
+// 공개 배포용 17인판 번들 — 원본 봇의 지금 소스에서 지난 공개본에 있는 사람만 골라 스키마를 새로 짓고, 나머지 로어북은 지난 공개본 그대로 둔다.
 //
 //   node 바이오로이드/make-bundle17.js <내보낼 폴더> "<변경 내역 — 줄바꿈은 \n>" [지난 번들, 기본 ../simcore-bots/bioroid/update.json]
 //
@@ -16,11 +16,19 @@ const pics = (p, kind) => old.assets.packs.find((k) => k.id === `${p.key}_${kind
 // 놀이판이 번호로 부르는 얼굴도 이미 나간 카드 둘(일반판 · 라이트판)에 다 있는 것만 — 라이트판은 표정을 두 장(1 · 2)까지만 담았고,
 // 지난 공개본이 번호로 부르던 그림(인연의 웃는 얼굴)만 더 남겼다(배포 폴더 모바일-라이트의 조립 안내). 올리기 전에 진짜 카드의 그림 이름과 한 번 대 본다
 const faces = new Set(Object.values(require('./에셋-이름.json').people).flatMap((p) => p.face).filter((a) => { const n = a.match(/\.(\d+)$/); return !n || Number(n[1]) <= 2 || entry.content.includes(`"${a}"`); }));
-const S = require('./schema').buildSchema(people, Object.fromEntries(people.map((p) => [p.key, { face: pics(p, 'face'), scene: pics(p, 'scene') }])), { faces });
+// 공개 r5의 배양비 표는 20번째까지다. 원본에서만 늘어난 식구의 비용은 이 판에 붙이지 않는다.
+const S = require('./schema').buildSchema(people, Object.fromEntries(people.map((p) => [p.key, { face: pics(p, 'face'), scene: pics(p, 'scene') }])), { faces, growSlots: 19 });
 const stray = (S.arcade?.people || []).flatMap((w) => Object.values(w.faces || {})).filter((a) => !faces.has(a));
 if (stray.length) throw new Error(`놀이판이 공개 카드에 없는 얼굴 그림을 부른다: ${[...new Set(stray)].slice(0, 5).join(', ')}`);
 S.checks = old.checks; S.setup = old.setup;   // 카드가 내보낸 스키마에만 있는 빈 칸 — 없으면 차례가 달라진다
-const text = JSON.stringify(S), gone = all.filter((p) => !people.includes(p) && (text.includes(p.name) || new RegExp(`\\b${p.key}`, 'i').test(text)));
+// '네 정제소라니까'처럼 지난 공개본에도 있던 낱말 속의 '소라'만 예외로 둔다.
+// 이름으로 시작하는 말이나 새로 붙여 쓴 이름은 막는다.
+const text = JSON.stringify(S), hasName = (name) => {
+  if (!text.includes(name)) return false;
+  if (!entry.content.includes(name) || !/^[가-힣]+$/.test(name)) return true;
+  return text.match(/[가-힣]+/g).some((word) => word.includes(name) && (word.startsWith(name) || !entry.content.includes(word)));
+};
+const gone = all.filter((p) => !people.includes(p) && (hasName(p.name) || new RegExp(`\\b${p.key}`, 'i').test(text)));
 if (gone.length) throw new Error(`안 실은 사람이 남았다: ${gone.map((p) => p.name).join(', ')}`);
 const v = require('../core/validate').validateSchema(S);
 if (v.errors.length || v.warnings.length) throw new Error(`검증 오류 ${v.errors.length} · 경고 ${v.warnings.length}: ${JSON.stringify([...v.errors, ...v.warnings][0])}`);

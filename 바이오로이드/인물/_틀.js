@@ -1,6 +1,6 @@
 'use strict';
 // 새 사람 틀 — 이 파일을 복사해 <이름>.js로 저장하고 채운다. 밑줄로 시작하는 파일은 안 읽으니 이 파일은 그대로 둔다.
-// 채운 뒤: node 바이오로이드/list-assets.js → tycoon-vars.js → make-bundle.js → make-test-saves.js. 빠뜨린 칸은 tycoon-vars.js가 이름을 댄다.
+// 채운 뒤: node 바이오로이드/list-assets.js --person <key> → pull-card-lore.js <원본 카드 경로> → tycoon-vars.js → make-bundle.js → make-test-saves.js. 빠뜨린 칸은 tycoon-vars.js가 이름을 댄다.
 module.exports = {
   // 표정 ?장 · 장면 ?장
   id: '',            // 변수 앞 글자. 다음 글자를 쓴다(h 다음은 i). 이 차례로 화면에 선다. 한번 나간 뒤엔 바꾸지 않는다(세이브가 잃는다)

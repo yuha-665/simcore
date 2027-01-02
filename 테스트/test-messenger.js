@@ -62,6 +62,15 @@ const S = {
   ck('guide 없으면 경고', validateSchema(warn).warnings.some((w) => w.path === '$.messenger'), '');
 }
 
+// 정해 둔 방의 알림 규칙 상한 — 스물한 명의 개인 알림과 공용 알림을 함께 둬도 된다.
+{
+  const rules = (n) => validateSchema({ ...S, party: { tabs: [{ id: 'msg', label: '톡', panel: 'messenger', template: '알림' }] }, messenger: { rooms: [{ id: 'box', label: '알림', notice: true }],
+    notices: Array.from({ length: n }, (_, i) => ({ id: 'rule_' + i, room: 'box', when: 'true', text: '소식' })) } });
+  const full = rules(256), over = rules(257);
+  ck('알림 256개까지 등록', full.ok, J(full.errors.slice(0, 2)));
+  ck('알림 257개는 거부', over.errors.some((e) => e.path === '$.messenger.notices'), J(over.errors.slice(0, 2)));
+}
+
 const cfg = msgr.msgrConfig(S);
 const fresh = () => { const t = engine.initState(S); t.meta.setupDone = true; return t; };
 

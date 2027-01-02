@@ -2578,6 +2578,18 @@ console.log('━━ 🫂 식구 사이의 사건 ━━');
     let m = null; const end = sleeps(bot, a, 15, (t, i) => { const q = String(t.send.promptBlock); if (!at && q.includes('약속을 못 지켰다')) { at = i + 1; line = q; m = t.send.state.vars.a_int; } if (evaluate(nag, engine.makeLookup(bot, t.state.vars), null)) tell.push(t.state.vars.pledge_left); });
     return [at === F.jealous.vow.days && line.includes('[밤사이 식구 소식]') && end.vars.pledge === '' && end.vars.kin_news === '' && m === a.vars.a_int - F.jealous.vow.broke.int && J(tell) === J([3, 2, 1]), J([at, end.vars.pledge, m, a.vars.a_int, tell])];
   });
+  check('빨리 가기 — 나들이 약속의 마지막 날 아침에 선다. 그날은 까닭을 적고 안 걸리며, 다녀오면 다시 걸린다 (rev 68)', () => {
+    const bot = still('jealous'), wa = (s) => s + ((s.charCodeAt(s.length - 1) - 0xac00) % 28 > 0 ? '과' : '와'), why = `${wa(A.name)} 약속한 나들이가 오늘까지다`;
+    const at = (left, v = {}) => fresh(bot, { b_in: true, interest_paid: true, order_good: '우유', order_left: 0, day_seen: '', credits: 900, feed: 200, power: 100, weather: '맑음', temp: 20, ...MILD, a_bond: 3, a_int: 20, pledge: A.name, pledge_no: 1, pledge_left: left, ...v });
+    const ff = (s) => { const on = engine.armFastForward(bot, s, true); if (!on.armed) throw new Error(on.blocked); return turn(bot, on.state, {}); }, ran = (t) => { const r = t.send.state.meta.ffRan || {}; return [r.days, r.stop, r.to]; };
+    const near = ff(at(3)), far = ff(at(9)), none = ff(at(0, { pledge: '' })), last = engine.armFastForward(bot, at(1), true), again = engine.armFastForward(bot, near.state, true);
+    const kept = turn(bot, withVars(near.state, { a_week: ['수:휴식'], date_who: A.name, date_at: '언덕 전망대' }), { arm: ['date_go'] }), free = engine.armFastForward(bot, kept.state, true);
+    const find = (o, f, out = []) => { if (o && typeof o === 'object') { if (f(o)) out.push(o); for (const x of Object.values(o)) find(x, f, out); } return out; }, sees = (t, s) => !!t && !!evaluate(t.when, engine.makeLookup(bot, s.vars), null);
+    const [soon, today] = ['일 남았다', '오늘까지다'].map((w) => find(S, (o) => typeof o.text === 'string' && o.text.includes('약속한 나들이 — ') && o.text.includes(w))[0]);
+    const g = [ran(near), near.state.vars.pledge, near.state.vars.pledge_left, near.state.vars.a_int, String(near.send.promptBlock).includes(`멈췄다 — ${why} (빨리 가기 풀림)`), look(bot, near.state, 'todo_line'), ran(far), far.state.vars.pledge_left, ran(none),
+      last.armed, String(last.blocked), again.armed, kept.state.vars.pledge, kept.state.vars.pledges, free.armed, [sees(today, near.state), sees(soon, near.state), sees(today, far.state), sees(soon, far.state), today?.tone]];
+    return [J(g) === J([[2, 'crisis', '수'], A.name, 1, 20, true, '나들이 약속이 오늘까지', [6, 'settle', '일'], 3, [6, 'settle', '일'], false, `지금은 건너뛸 수 없어요 — ${why}`, false, '', 1, true, [true, false, false, true, 'warn']]), J(g)];
+  });
   check('등급 내기 — 점수는 일한 날의 평균, 토요일 밤에 결판이 나고 종이가 나오고, 일요일에 이긴 쪽이 부탁한다', () => {
     const { bot, st } = stage('duel', { a_job: '우유', b_job: '꿀', ...Object.fromEntries(PEOPLE.slice(2).map((p) => [`${p.id}_job`, '농장'])), a_rest: '0일', b_rest: '2일' }), a = choose(bot, st, 1).state; Object.assign(a.vars, { duel_a: A.name, duel_b: B.name });
     const pts = F.duel.point, sum = { a: [], b: [] }, days = []; let paper = null, wish = null, talk = '';

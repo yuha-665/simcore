@@ -6,9 +6,10 @@
 //   고르는 사건은 ev_a · ev_b를 같이 쓴다(갈림길은 하나만 걸린다). 고를 것이 없는 사건은 one_who — 갈림길이 걸려 있는 동안에도 올 수 있어서 따로 둔다.
 // - 사람마다의 모습은 인물/<이름>.js의 kin. 안 적은 사람은 아래 plain을 쓴다.
 // - 밤사이 정해진 일(내기 결과 · 화해 · 못 지킨 약속)은 kin_news 한 줄로 이튿날 첫 글에만 실린다. 사건으로 만들지 않는다 — ⏩가 거기서 멈춘다.
+//   약속만은 깨지기 **전에** ⏩를 세운다(NEED, rev 68) — 마지막 날 아침에 서고, 그날은 다녀오거나 손으로 하루를 닫을 때까지 안 걸린다. 모르고 건너뛰어 깨지는 일이 없게(유저 2027-01-02).
 // - 가볍게. 무섭거나 어둡게 가지 않는다(유저 2026-12-27).
 const T = require('./numbers'), { gone } = require('./voyage'), F = T.folk;
-const Q = JSON.stringify, EVEN = '비김', KIND = 'folk';
+const Q = JSON.stringify, EVEN = '비김', KIND = 'folk', wa = (s) => s + ((s.charCodeAt(s.length - 1) - 0xac00) % 28 > 0 ? '과' : '와');
 const CAUSES = ['욕실을 너무 오래 쓴 일로', '하나 남은 푸딩이 사라진 일로', '빨래가 섞인 일로', '밤늦게 튼 음악 때문에', '빌려 가서 안 돌려준 빗 때문에', '탱크를 닦을 차례를 두고'];
 const WISH = [
   ['🎁 갖고 싶어 하던 것을 사 준다', '갖고 싶은 물건이 있다고 한다'],
@@ -138,6 +139,9 @@ function buildFolk({ people, iga, int, Q1, larder }) {
     set('pledge_left', 'max(0, pledge_left - 1)'), ...give('pledge', 'mood', -J.vow.broke.mood, broke), ...give('pledge', 'int', -J.vow.broke.int, broke), news(broke, '"매니저가 나들이 약속을 못 지켰다 — 기다리던 사람은 " + pledge + ". "'), set('pledge', `${broke} ? "" : pledge`),
   ];
 
+  // 약속의 마지막 날 — 오늘 밤에 깨진다(위 NIGHT가 먼저 하루를 줄이고 본다). ⏩는 이 아침에 서고 이날은 안 걸린다. 글은 schema.js의 stopLabel이 「… (빨리 가기 풀림)」 앞에 붙인다
+  const LAST = 'pledge != "" and pledge_left <= 1', NEED = [[LAST, { expr: who('pledge', (p) => Q(`${wa(p.name)} 약속한 나들이가 오늘까지다`), Q('약속한 나들이가 오늘까지다')) }]];
+
   const directives = [
     { id: 'kin_news', when: 'kin_news != ""', text: '[밤사이 식구 소식] {kin_news}이 아침의 이야기에 자연스럽게 드러난다.' },
     { id: 'kin_tone', when: 'kin_tone != ""', text: '[이번 일의 결] {kin_tone}' },
@@ -147,7 +151,8 @@ function buildFolk({ people, iga, int, Q1, larder }) {
     { id: 'pledge_kept', when: 'pledge_day and (date_new or vy_new)', text: '[지킨 약속] 이 나들이는 매니저가 약속했던 것이다. {(vy_new ? vy_with : date_on):은/는} 그것을 알고 있다.' },
   ];
   const todo = [
-    { when: 'pledge != "" and date_day == ""', text: '🤙 {pledge:과/와} 약속한 나들이 — {pledge_left}일 남았다', tab: 'trip', tone: 'ok' },
+    { when: `pledge != "" and date_day == "" and not (${LAST})`, text: '🤙 {pledge:과/와} 약속한 나들이 — {pledge_left}일 남았다', tab: 'trip', tone: 'ok' },
+    { when: `date_day == "" and ${LAST}`, text: '🤙 {pledge:과/와} 약속한 나들이 — 오늘까지다', tab: 'trip', tone: 'warn' },
     { when: 'duel_on', text: '⚖️ 등급 내기 — {duel_say}, 토요일까지', tab: 'crew', tone: 'ok' },
     { when: 'feud_left > 0', text: '🌧️ {feud_a:과/와} {feud_b:이/가} 서먹하다 — 며칠 두면 풀린다', tab: 'bonds', tone: 'warn' },
   ];
@@ -160,7 +165,7 @@ function buildFolk({ people, iga, int, Q1, larder }) {
     id: 'duel', look: 'receipt', after: ['sleep'], when: 'was_duel_on and not duel_on', title: '등급 내기', sub: '{was_month}월 {was_dom}일 마감', bars: [['a', 'b', 'duel_an <= duel_bn'], ['b', 'a', 'duel_an > duel_bn']].flatMap(([x, y, when]) => [x, y].map((k) => ({ label: `{duel_${k}}`, have: `duel_${k}n`, show: `{duel_${k}n}점`, when }))),   // 아래 막대가 붉다 — 이긴 사람을 아래에
     total: { label: `{${tie[0]} ? "결과" : "이긴 사람"}`, value: '{duel_won}' }, stamp: [{ when: tie[0], text: '무승부', tone: 'blue' }, { text: '결판' }], note: '심판 — 매니저',
   };
-  return { draw, give, well, stream: { id: KIND, label: '식구 사이의 일', ...F.stream, jitter: 0.5, ff: false }, gap: F.gap, vars, personVars, derived, table, events, out, onNight, DUSK, NIGHT, onTurn: [set('kin_news', '""'), set('kin_tone', '""')], directives, todo, notices, paper, plain };
+  return { draw, give, well, stream: { id: KIND, label: '식구 사이의 일', ...F.stream, jitter: 0.5, ff: false }, gap: F.gap, vars, personVars, derived, table, events, out, onNight, DUSK, NIGHT, onTurn: [set('kin_news', '""'), set('kin_tone', '""')], directives, todo, notices, paper, plain, NEED, pledgeLast: LAST };
 }
 
 module.exports = { buildFolk, CAUSES, WISH, EVEN, KIND };

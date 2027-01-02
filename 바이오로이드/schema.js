@@ -424,7 +424,7 @@ function buildSchema(people, pics, more = {}) {
     { id: 'on_any', label: '이번 주에 만드는 품목 수', expr: Object.values(GOODS).map((g) => `on_${g.v}`).join(' + ') },
     { id: 'menu_bad', label: '재료 모자란 날', expr: COOK_DAYS.map((_, i) => `((dow == 0 or ${i + 1} >= dow) and menu_${i + 1} != ${Q(EMPTY)} and not cook_${i + 1} ? 1 : 0)`).join(' + ') },
     { id: 'todo_line', label: '챙길 일', expr: [
-      [`${SUN} and order_left > 0 and order_weeks <= 1`, '납품 주문이 오늘까지'], [`${SUN} and dues > 0 and rent_full == 0`, '공과금 내기'], [`${SUN} and dues > 0`, '이자와 공과금 내기'], [`owed > 0 and not (${SUN})`, '공과금 밀림'], ['feed < feed_need', '오늘 사료 부족'], ['menu_bad > 0', '식단 재료 부족'],
+      [`${SUN} and order_left > 0 and order_weeks <= 1`, '납품 주문이 오늘까지'], [FOLK.pledgeLast, '나들이 약속이 오늘까지'], [`${SUN} and dues > 0 and rent_full == 0`, '공과금 내기'], [`${SUN} and dues > 0`, '이자와 공과금 내기'], [`owed > 0 and not (${SUN})`, '공과금 밀림'], ['feed < feed_need', '오늘 사료 부족'], ['menu_bad > 0', '식단 재료 부족'],
     ].reduceRight((rest, [c, say]) => `(${c} ? ${Q(say)} : ${rest})`, '"없음"') },
     // ── 밀브룩 ──
     ...ZONES.map((z) => ({ id: `${z.v}_pay`, label: `${z.label} 수익`, expr: byHard((h) => byLevel(T.town[z.key].map((x) => Math.round(x * h.town)), z.v)), format: '{v}cr' })),
@@ -504,7 +504,7 @@ function buildSchema(people, pics, more = {}) {
   const any = (f) => people.map((p) => `(${p.id}_in and ${f(p)})`).join(' or ');
   const tired = (p) => `${p.id}_cond < 25`, hungry = (p) => `${p.id}_fed < 30`;   // 오늘 끼니를 먹어도 양이 절반인 날
   const whoIs = (f, tail) => people.reduceRight((rest, p) => `(${p.id}_in and ${f(p)} ? ${Q(`${iga(p.name)}${tail}`)} : ${rest})`, '""');
-  const NEED = [['feed < feed_need', '오늘 먹을 사료가 모자란다'], [`owed > 0 and power < ${T.tank.cold}`, '공과금이 밀려 전력이 끊기게 생겼다'], ...BIRTH.NEED, ...YE.NEED, SIDE.need];
+  const NEED = [['feed < feed_need', '오늘 먹을 사료가 모자란다'], [`owed > 0 and power < ${T.tank.cold}`, '공과금이 밀려 전력이 끊기게 생겼다'], ...BIRTH.NEED, ...YE.NEED, SIDE.need, ...FOLK.NEED];   // 까닭은 글이거나 { expr }(이름이 드는 글 — folk.js의 약속)
   // k번째 요일(월 = 1)이 명절인가 — 오늘이거나, 다음으로 오는 날이 이번 주의 명절이다
   const dayOff = (k) => `(dow == ${k} ? holiday : (day_next_kind == "holiday" and not over and day_next_in == ${k} - dow))`, boost = (x) => Object.entries(x.up).map(([j, n]) => `${j} ${signed(n)}`).join(' · ') || `포만 +${x.fill}`;
   S.schedule = {
@@ -520,10 +520,10 @@ function buildSchema(people, pics, more = {}) {
     })),
     fastForward: {
       label: '빨리 가기', days: ['월', '화', '수', '목', '금'],
-      confirm: '이번 주 남은 날을 건너뜁니다 — 다음 입력에 일요일 아침까지 날마다 배정대로 정산해요. 대화가 없는 날은 기분이 안 올라요.',
+      confirm: '이번 주 남은 날을 건너뜁니다 — 다음 입력에 일요일 아침까지 날마다 배정대로 정산해요. 대화가 없는 날은 기분도 친밀도도 안 올라요.',
       stopWhen: [...NEED.map((x) => x[0]), any(tired), any(hungry)].join(' or '),
       // 급한 것 하나만 — 차례는 stopWhen과 같다
-      stopLabel: `{${NEED.reduceRight((rest, [c, say]) => `(${c} ? ${Q(say)} : ${rest})`, `(${any(tired)} ? ${whoIs(tired, ' 지쳤다')} : ${whoIs(hungry, ' 굶주렸다')})`)}}`,
+      stopLabel: `{${NEED.reduceRight((rest, [c, say]) => `(${c} ? ${typeof say === 'string' ? Q(say) : say.expr} : ${rest})`, `(${any(tired)} ? ${whoIs(tired, ' 지쳤다')} : ${whoIs(hungry, ' 굶주렸다')})`)}}`,
       report: ['credits', ...Object.values(GOODS).map((g) => g.v), 'feed', ...people.flatMap((p) => [`${p.id}_cond`, `${p.id}_mood`])],
     },
   };

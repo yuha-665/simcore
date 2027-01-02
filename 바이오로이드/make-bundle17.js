@@ -4,6 +4,7 @@
 //
 // 지난 번들의 rev + 1로 update.json과 바이오로이드-17인-스키마.json을 쓴다. 공개 저장소에는 안 올린다 — 올리는 것은 유저가 말할 때.
 // rev 65 소스로 돌리면 공개된 r2의 스키마와 글자까지 같다 (2027-01-01 확인).
+// 공개본의 로어북 글이 유저 카드의 사본(카드-로어북.json)과 달라졌으면 끝에 알린다 — 공개본은 지난 글 그대로 나가고, 옮길지는 유저가 정한다.
 const fs = require('fs'), path = require('path');
 const [, , out, note, last = path.resolve(__dirname, '../../simcore-bots/bioroid/update.json')] = process.argv;
 if (!out || !note) { console.log('쓰는 법: node 바이오로이드/make-bundle17.js <내보낼 폴더> "<변경 내역>" [지난 번들]'); process.exit(1); }
@@ -29,3 +30,10 @@ fs.mkdirSync(out, { recursive: true });
 fs.writeFileSync(path.join(out, 'update.json'), JSON.stringify(b, null, 2));
 fs.writeFileSync(path.join(out, '바이오로이드-17인-스키마.json'), JSON.stringify(S, null, 2) + '\n');
 console.log(`r${b.rev} · ${people.length}명 · 로어북 ${b.lorebook.length}개 → ${out}`);
+// 유저 카드에서 고친 글이 공개본에 아직 없나 — 사람 시트는 공개판에 있는 사람 것만 본다
+const bare = (t) => String(t ?? '').replace(/[\s\uFE0F]/g, ''), body = (l) => String(l?.content ?? '').replace(/\r/g, '').trim(), plain = (l) => l && l.mode !== 'folder' && !String(l.comment).startsWith('⚙simcore');
+const card = JSON.parse(fs.readFileSync(path.resolve(__dirname, '카드-로어북.json'), 'utf8')).filter(plain), shown = (l) => !bare(l.comment).startsWith('🧬') || people.some((p) => bare(l.comment) === bare(`🧬${p.name}`));
+const pub = b.lorebook.filter(plain), differs = pub.filter((l) => { const o = card.find((x) => bare(x.comment) === bare(l.comment)); return o && body(o) !== body(l); }).map((l) => l.comment);
+const onlyCard = card.filter((l) => shown(l) && !pub.some((x) => bare(x.comment) === bare(l.comment))).map((l) => l.comment), onlyPub = pub.filter((l) => !card.some((x) => bare(x.comment) === bare(l.comment))).map((l) => l.comment);
+if (differs.length || onlyCard.length || onlyPub.length) console.log(`⚠ 공개본의 로어북이 유저 카드와 다르다 — 글이 다름 [${differs.join(', ')}] · 카드에만 [${onlyCard.join(', ')}] · 공개본에만 [${onlyPub.join(', ')}]. 공개본은 지난 글 그대로 나간다`);
+else console.log(`로어북 — 공개본의 글 ${pub.length}개가 유저 카드와 같다`);
